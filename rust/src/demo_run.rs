@@ -1,0 +1,145 @@
+//! Live demo. Same machines the library ships. Output is computed, not canned.
+
+use crate::connection::{ConnEvent, Connection, CONNECTION_WATCHDOG_MS};
+use crate::door::{DoorActuator, DoorEvent, DoorSystem};
+use crate::file_protocol::{FileEvent, FileOp, FileProtocol};
+use crate::player::{PlayerEngagement, PlayerEvent, PlayerState, TRACK_DURATION_MS};
+use crate::traffic::{LightEvent, LightState, TrafficLight, DWELL_GREEN_MS, LIGHT_DWELL_ID};
+
+pub fn demo_text() -> String {
+    let mut out = String::new();
+    let mut line = |text: String| {
+        out.push_str(&text);
+        out.push('\n');
+    };
+
+    line("=== fsm-patterns-rust demo ===".into());
+
+    let mut light = TrafficLight::new();
+    light.handle(LightEvent::Tick);
+    light.clock.advance(DWELL_GREEN_MS);
+    let _fired = light.fire_due_timeouts();
+    let after_dwell = light.state;
+    line(format!(
+        "After the green dwell fires, the light is {}; still Green: {}.",
+        after_dwell.label(),
+        after_dwell == LightState::Green
+    ));
+    light.handle(LightEvent::Emergency);
+    let dwell_pending = light
+        .timers
+        .pending()
+        .iter()
+        .any(|t| t.id == LIGHT_DWELL_ID);
+    line(format!(
+        "After Emergency, the light is {} and a dwell is pending: {}.",
+        light.state.label(),
+        dwell_pending
+    ));
+
+    let mut file = FileProtocol::new();
+    file.offer(FileEvent::Read);
+    line(format!(
+        "A file Read while closed records {} file operations.",
+        file.ops.len()
+    ));
+    file.offer(FileEvent::Open);
+    file.offer(FileEvent::Read);
+    file.offer(FileEvent::Close);
+    let ops: Vec<&str> = file
+        .ops
+        .items()
+        .iter()
+        .map(|op: &FileOp| op.label())
+        .collect();
+    line(format!(
+        "After Open, Read, and Close the session is {} and ops are {}.",
+        file.state.label(),
+        ops.join(",")
+    ));
+
+    let mut door = DoorSystem::new();
+    door.handle(DoorEvent::Open);
+    line(format!(
+        "Door Open while locked records {} actuators.",
+        door.actuators.len()
+    ));
+    door.handle(DoorEvent::Unlock);
+    door.handle(DoorEvent::Open);
+    let actuators: Vec<&str> = door
+        .actuators
+        .items()
+        .iter()
+        .map(|a: &DoorActuator| a.label())
+        .collect();
+    line(format!(
+        "Unlock then Open records actuators {}.",
+        actuators.join(",")
+    ));
+
+    let mut conn = Connection::new();
+    conn.handle(ConnEvent::Connect);
+    conn.clock.advance(CONNECTION_WATCHDOG_MS);
+    let _fired = conn.fire_due_timeouts();
+    line(format!(
+        "Connection watchdog fire ends {}.",
+        conn.state.name()
+    ));
+
+    let mut fresh = PlayerEngagement::new("fresh-idle");
+    let refused = fresh.engage(PlayerEvent::Pause);
+    line(format!(
+        "Player Pause on a fresh Idle engagement accepted={} delivered={}.",
+        refused.accepted,
+        refused.delivered.len()
+    ));
+
+    let mut a = PlayerEngagement::new("a");
+    let mut b = PlayerEngagement::new("b");
+    a.engage(PlayerEvent::Play);
+    b.engage(PlayerEvent::Play);
+    a.engage(PlayerEvent::Pause);
+    line(format!(
+        "After one of two playing sessions pauses, A is {} and B is {}.",
+        a.state().unwrap_or(PlayerState::Idle).label(),
+        b.state().unwrap_or(PlayerState::Idle).label()
+    ));
+
+    let mut tracked = PlayerEngagement::new("track");
+    tracked.engage(PlayerEvent::Play);
+    tracked.clock.advance(TRACK_DURATION_MS);
+    let fired = tracked.fire_due_timeouts();
+    line(format!(
+        "Track-end re-entry accepted={} state={}.",
+        fired.first().map(|f| f.result.accepted).unwrap_or(false),
+        tracked.state().unwrap_or(PlayerState::Idle).label()
+    ));
+
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn demo_text_shows_the_live_sample_facts() {
+        let text = demo_text();
+        let again = demo_text();
+        assert_eq!(text, again);
+        assert!(
+            text.contains("After the green dwell fires, the light is Yellow; still Green: false.")
+        );
+        assert!(text.contains("After Emergency, the light is Red and a dwell is pending: true."));
+        assert!(text.contains("A file Read while closed records 0 file operations."));
+        assert!(text.contains("After Open, Read, and Close the session is Closed"));
+        assert!(text.contains("Door Open while locked records 0 actuators."));
+        assert!(text.contains("Unlock then Open records actuators EnergizeStrike,SoundChime."));
+        assert!(text.contains("Connection watchdog fire ends Offline."));
+        assert!(
+            text.contains("Player Pause on a fresh Idle engagement accepted=false delivered=0.")
+        );
+        assert!(text
+            .contains("After one of two playing sessions pauses, A is Paused and B is Playing."));
+    }
+}
