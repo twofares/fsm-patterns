@@ -1,12 +1,9 @@
 //! File session: partial machine. Closed offers Open. Opened offers Read and Close.
-//! Anything else stays put, records refusal observability, and records no file operation.
-//! `OfferOutcome::Refused` has no domain field. `apply_offer` runs domain only on accept.
+//! Anything else stays put and declares refusal observability. No file operation is named.
+//! `OfferOutcome::Refused` has no domain field.
 
-use crate::bag::RecordingBag;
-use crate::boundary::apply_offer;
 use crate::effect::{
-    accept_transition_cross_cutting, metric_inc, refuse_cross_cutting, CrossCuttingEnv,
-    OfferOutcome,
+    accept_transition_cross_cutting, metric_inc, refuse_cross_cutting, OfferOutcome,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,23 +55,6 @@ impl FileEffect {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum FileOp {
-    Open,
-    Read,
-    Close,
-}
-
-impl FileOp {
-    pub fn label(self) -> &'static str {
-        match self {
-            FileOp::Open => "Open",
-            FileOp::Read => "Read",
-            FileOp::Close => "Close",
-        }
-    }
-}
-
 pub fn menu(state: FileState) -> &'static [FileEvent] {
     match state {
         FileState::Closed => &[FileEvent::Open],
@@ -96,6 +76,8 @@ pub fn pure_when_accepted(state: FileState, event: FileEvent) -> FileState {
     }
 }
 
+/// Accept carries domain. `OfferOutcome::Refused` has no domain field,
+/// so a decline cannot name I/O. `FileProtocol::offer` applies the result.
 pub fn step_offer(state: FileState, event: FileEvent) -> OfferOutcome<FileState, FileEffect> {
     let offered = menu(state);
     if !offered.contains(&event) {
@@ -133,59 +115,12 @@ pub fn step_offer(state: FileState, event: FileEvent) -> OfferOutcome<FileState,
     }
 }
 
-pub fn apply_domain_file(domain: &[FileEffect], port: &mut RecordingBag<FileOp>) {
-    for effect in domain {
-        let op = match effect {
-            FileEffect::OpenHandle => FileOp::Open,
-            FileEffect::ReadChunk => FileOp::Read,
-            FileEffect::CloseHandle => FileOp::Close,
-        };
-        port.record(op);
-    }
-}
-
-pub struct FileProtocol {
-    pub state: FileState,
-    pub cross_cutting: CrossCuttingEnv,
-    pub ops: RecordingBag<FileOp>,
-}
-
-impl FileProtocol {
-    pub fn new() -> Self {
-        Self {
-            state: FileState::Closed,
-            cross_cutting: CrossCuttingEnv::new(),
-            ops: RecordingBag::new(),
-        }
-    }
-
-    pub fn offer(&mut self, event: FileEvent) -> bool {
-        let result = step_offer(self.state, event);
-        let accepted = result.is_accepted();
-        let FileProtocol {
-            state,
-            cross_cutting,
-            ops,
-        } = self;
-        apply_offer(&result, cross_cutting, ops, apply_domain_file, |next| {
-            *state = *next
-        });
-        accepted
-    }
-}
-
-impl Default for FileProtocol {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn read_while_closed_records_no_file_op_and_open_read_close_ends_closed() {
+    fn read_while_closed_declares_refusal_and_no_domain() {
         let refused = step_offer(FileState::Closed, FileEvent::Read);
         assert!(matches!(refused, OfferOutcome::Refused { .. }));
         let labels = refused.export_labels(FileEffect::export_label);
@@ -193,21 +128,6 @@ mod tests {
         assert!(!labels
             .iter()
             .any(|l| l.contains("Handle") || l.contains("Chunk")));
-
-        let mut file = FileProtocol::new();
-        assert!(!file.offer(FileEvent::Read));
-        assert!(file.ops.is_empty());
-        assert_eq!(file.state, FileState::Closed);
-        assert_eq!(file.cross_cutting.metrics.get("csp.refuse"), 1);
-
-        assert!(file.offer(FileEvent::Open));
-        assert!(file.offer(FileEvent::Read));
-        assert!(file.offer(FileEvent::Close));
-        assert_eq!(file.state, FileState::Closed);
-        assert_eq!(
-            file.ops.items(),
-            &[FileOp::Open, FileOp::Read, FileOp::Close]
-        );
     }
 
     #[test]

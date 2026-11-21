@@ -1,10 +1,15 @@
 //! Live demo. Same machines the library ships. Output is computed, not canned.
 
-use crate::connection::{ConnEvent, Connection, CONNECTION_WATCHDOG_MS};
-use crate::door::{DoorActuator, DoorEvent, DoorSystem};
-use crate::file_protocol::{FileEvent, FileOp, FileProtocol};
-use crate::player::{PlayerEngagement, PlayerEvent, PlayerState, TRACK_DURATION_MS};
-use crate::traffic::{LightEvent, LightState, TrafficLight, DWELL_GREEN_MS, LIGHT_DWELL_ID};
+use crate::connection::policy::{ConnEvent, CONNECTION_WATCHDOG_MS};
+use crate::connection::Connection;
+use crate::door::policy::DoorEvent;
+use crate::door::{DoorActuator, DoorSystem};
+use crate::file_protocol::policy::FileEvent;
+use crate::file_protocol::{FileOp, FileProtocol};
+use crate::player::policy::{PlayerEvent, PlayerState, TRACK_DURATION_MS};
+use crate::player::PlayerEngagement;
+use crate::traffic::policy::{LightEvent, LightState, DWELL_GREEN_MS, LIGHT_DWELL_ID};
+use crate::traffic::TrafficLight;
 
 pub fn demo_text() -> String {
     let mut out = String::new();

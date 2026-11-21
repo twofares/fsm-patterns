@@ -26,10 +26,11 @@ output. Regenerate it with `cargo run --quiet --bin export > export.md`.
 
 ## Rules
 
-**Pure steps only declare.** `traffic::step`, `traffic::automatic_step`,
-`file_protocol::step_offer`, `connection::connection_step`, `door::latch_step`,
-`door::swing_step`, `door::guard_refusal`, and `player::step_offer` take and return
-data. They do not take a `CrossCuttingEnv`, a port, or a `VirtualClock`.
+**Pure steps only declare.** `traffic::policy::step`, `traffic::policy::automatic_step`,
+`file_protocol::policy::step_offer`, `connection::policy::connection_step`,
+`door::policy::latch_step`, `door::policy::swing_step`, `door::policy::guard_refusal`,
+and `player::policy::step_offer` take and return data. They do not take a
+`CrossCuttingEnv`, a port, or a `VirtualClock`.
 
 **Boundaries apply.** `boundary::apply_accepted` and `boundary::apply_offer` assign
 the successor, then apply cross-cutting (audit, metric, trace), then domain.
@@ -58,7 +59,7 @@ this after an external step so Flash goes to Red and re-arms the red dwell.
 **In-process and inter-proc share one offer-apply order.** In-process vignettes
 keep a live state field and pass `|next| state = *next` plus a local port.
 `player::PlayerEngagement::engage` loads from `SessionStore`, calls the same
-`player::step_offer`, then the same `apply_offer` with `|next| store.store(*next)`
+`player::policy::step_offer`, then the same `apply_offer` with `|next| store.store(*next)`
 and a domain closure that delivers thin-player commands and timer intents. Refuse
 still persists the self-successor, emits cross-cutting, and delivers nothing.
 One engagement is one session. Two instances do not share store, commands, or
@@ -84,6 +85,13 @@ timers. `VirtualClock::share` may share a timeline.
 Cross-cutting families are `Audit`, `Metric`, and `Trace` on one list. Domain
 types stay in the vignette (`LightEffect`, `FileEffect`, `ConnectionEffect`,
 `LatchEffect`, `SwingEffect`, `PlayerEffect`).
+
+Each vignette is a folder. Pure steps and those domain types live in `policy`
+(`traffic::policy::step`, `file_protocol::policy::step_offer`,
+`connection::policy::connection_step`, `door::policy::latch_step`,
+`door::policy::swing_step`, `door::policy::guard_refusal`, `player::policy::step_offer`).
+The live machines stay in the parent: `TrafficLight`, `FileProtocol`, `Connection`,
+`DoorSystem`, `PlayerEngagement`. The parent does not re-export the policy step.
 
 ## What a product copies
 

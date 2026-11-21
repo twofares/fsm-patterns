@@ -1,15 +1,19 @@
 //! Product export. Pure steps only: no live connection, no clock advance, no timer poll.
 //! PlayerControl has no product table.
 
-use crate::connection::{connection_step, ConnEvent, ConnState, ConnectionEffect};
-use crate::door::{
+use crate::connection::policy::{connection_step, ConnEvent, ConnState, ConnectionEffect};
+use crate::door::policy::{
     latch_step, swing_step, LatchEffect, LatchEvent, LatchState, SwingEffect, SwingEvent,
     SwingState,
 };
 use crate::effect::{OfferOutcome, StepResult};
-use crate::file_protocol::{step_offer as file_step_offer, FileEffect, FileEvent, FileState};
+use crate::file_protocol::policy::{
+    step_offer as file_step_offer, FileEffect, FileEvent, FileState,
+};
 use crate::hierarchy::HierarchyStep;
-use crate::traffic::{automatic_step, step as light_step, LightEffect, LightEvent, LightState};
+use crate::traffic::policy::{
+    automatic_step, step as light_step, LightEffect, LightEvent, LightState,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransitionKind {

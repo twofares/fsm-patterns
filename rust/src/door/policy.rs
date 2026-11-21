@@ -1,0 +1,199 @@
+//! Door: Latch and Swing run at the same time. Each region is total.
+//! The container refuses Open while locked and Lock while the swing is open.
+//! `guard_refusal` is cross-cutting only.
+
+use crate::effect::{
+    accept_transition_cross_cutting, metric_inc, refuse_cross_cutting, CrossCuttingEffect,
+    StepResult,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LatchState {
+    Locked,
+    Unlocked,
+}
+
+impl LatchState {
+    pub fn label(self) -> &'static str {
+        match self {
+            LatchState::Locked => "Locked",
+            LatchState::Unlocked => "Unlocked",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LatchEvent {
+    Lock,
+    Unlock,
+}
+
+impl LatchEvent {
+    pub fn label(self) -> &'static str {
+        match self {
+            LatchEvent::Lock => "Lock",
+            LatchEvent::Unlock => "Unlock",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LatchEffect {
+    EnergizeStrike,
+    EngageDeadbolt,
+}
+
+impl LatchEffect {
+    pub fn export_label(&self) -> String {
+        match self {
+            LatchEffect::EnergizeStrike => "EnergizeStrike".to_string(),
+            LatchEffect::EngageDeadbolt => "EngageDeadbolt".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwingState {
+    Closed,
+    Open,
+}
+
+impl SwingState {
+    pub fn label(self) -> &'static str {
+        match self {
+            SwingState::Closed => "Closed",
+            SwingState::Open => "Open",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwingEvent {
+    OpenDoor,
+    CloseDoor,
+}
+
+impl SwingEvent {
+    pub fn label(self) -> &'static str {
+        match self {
+            SwingEvent::OpenDoor => "OpenDoor",
+            SwingEvent::CloseDoor => "CloseDoor",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwingEffect {
+    SoundChime,
+}
+
+impl SwingEffect {
+    pub fn export_label(&self) -> String {
+        match self {
+            SwingEffect::SoundChime => "SoundChime".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DoorEvent {
+    Unlock,
+    Lock,
+    Open,
+    Close,
+}
+
+impl DoorEvent {
+    pub fn label(self) -> &'static str {
+        match self {
+            DoorEvent::Unlock => "Unlock",
+            DoorEvent::Lock => "Lock",
+            DoorEvent::Open => "Open",
+            DoorEvent::Close => "Close",
+        }
+    }
+}
+
+pub fn latch_step(state: LatchState, event: LatchEvent) -> StepResult<LatchState, LatchEffect> {
+    let next = match event {
+        LatchEvent::Lock => LatchState::Locked,
+        LatchEvent::Unlock => LatchState::Unlocked,
+    };
+    let (domain, metric_name) = match event {
+        LatchEvent::Unlock => (LatchEffect::EnergizeStrike, "door.latch.unlock"),
+        LatchEvent::Lock => (LatchEffect::EngageDeadbolt, "door.latch.lock"),
+    };
+    StepResult {
+        next,
+        cross_cutting: accept_transition_cross_cutting(
+            "Latch",
+            state.label(),
+            event.label(),
+            next.label(),
+            vec![metric_inc(metric_name)],
+        ),
+        domain: vec![domain],
+    }
+}
+
+pub fn swing_step(state: SwingState, event: SwingEvent) -> StepResult<SwingState, SwingEffect> {
+    let next = match event {
+        SwingEvent::OpenDoor => SwingState::Open,
+        SwingEvent::CloseDoor => SwingState::Closed,
+    };
+    let (domain, extras) = match event {
+        SwingEvent::OpenDoor => (
+            vec![SwingEffect::SoundChime],
+            vec![metric_inc("door.swing.open")],
+        ),
+        SwingEvent::CloseDoor => (Vec::new(), Vec::new()),
+    };
+    StepResult {
+        next,
+        cross_cutting: accept_transition_cross_cutting(
+            "Swing",
+            state.label(),
+            event.label(),
+            next.label(),
+            extras,
+        ),
+        domain,
+    }
+}
+
+/// A non-empty result is cross-cutting only. The region step does not run.
+/// There is no successor and no actuator intent on this path.
+pub fn guard_refusal(
+    event: DoorEvent,
+    latch: LatchState,
+    swing: SwingState,
+) -> Vec<CrossCuttingEffect> {
+    let config = format!("latch={}, swing={}", latch.label(), swing.label());
+    match event {
+        DoorEvent::Open if latch == LatchState::Locked => {
+            let reason = "cannot open while locked";
+            refuse_cross_cutting(
+                "DoorSystem",
+                &config,
+                event.label(),
+                reason,
+                "door.refuse",
+                "door.policy",
+                reason,
+            )
+        }
+        DoorEvent::Lock if swing == SwingState::Open => {
+            let reason = "cannot lock while door is open";
+            refuse_cross_cutting(
+                "DoorSystem",
+                &config,
+                event.label(),
+                reason,
+                "door.refuse",
+                "door.policy",
+                reason,
+            )
+        }
+        _ => Vec::new(),
+    }
+}
