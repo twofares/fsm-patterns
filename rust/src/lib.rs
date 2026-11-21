@@ -3,7 +3,9 @@
 //! Pure steps declare. Boundaries apply. Copy a vignette into a product;
 //! do not wrap these modules in a machine framework.
 //!
-//! See the package README for the rules and the test, demo, and export commands.
+//! See the package README and `docs/` for the teaching guides
+//! (glossary, authoring, timers, in-process vs inter-proc, origins)
+//! and for the test, demo, and export commands.
 
 #![forbid(unsafe_code)]
 

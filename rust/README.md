@@ -24,6 +24,19 @@ player `engage`, and `export_all_document`. `demo` runs the live vignettes.
 `export` prints the Markdown tables and Mermaid. The committed `export.md` is that
 output. Regenerate it with `cargo run --quiet --bin export > export.md`.
 
+## Documentation
+
+| Doc | Role |
+|-----|------|
+| **This README** | Rules, layout, and the total vs partial fork |
+| [`docs/glossary.md`](docs/glossary.md) | Plain-language and as-built terms |
+| [`docs/origins-and-sources.md`](docs/origins-and-sources.md) | Why the sample exists, and what this port keeps |
+| [`docs/authoring-guide.md`](docs/authoring-guide.md) | Add a machine, a boundary, a bag, an export |
+| [`docs/timers-and-automatic.md`](docs/timers-and-automatic.md) | `TimerIntent`, `TimerPort`, `automatic_step`, `drain_automatic` |
+| [`docs/in-process-vs-interproc.md`](docs/in-process-vs-interproc.md) | Live field vs load / store / deliver |
+| [`export.md`](export.md) | Generated product tables and Mermaid |
+| [`docs/machine-examples-visual.html`](docs/machine-examples-visual.html) | Structural diagrams for the four in-process machines |
+
 ## Rules
 
 **Pure steps only declare.** `traffic::policy::step`, `traffic::policy::automatic_step`,
@@ -105,3 +118,92 @@ Do not add a framework trait that machines must implement to register transition
 - Make the domain type an enum of intents. The live method is the only place that performs them.
 - Keep cross-cutting in `CrossCuttingEffect`. A domain enum that contains audit, metric, or trace has mixed the two lists.
 - For a stateless session, do not add a current-mode field. Load, step, store.
+
+## Machine kinds
+
+| Kind | Sample | Pure surface | Boundary | Export |
+|------|--------|--------------|----------|--------|
+| **Flat (total)** | TrafficLight | `traffic::policy::step` → `StepResult` | `apply_accepted` | `product_evaluate_total` |
+| **CSP / partial** | FileProtocol | `file_protocol::policy::step_offer` → `OfferOutcome` | `apply_offer` | `product_evaluate_offer` |
+| **Partial + inter-proc** | Player | `player::policy::step_offer` → `OfferOutcome` | `PlayerEngagement::engage` + `apply_offer` | Boundary vignette (no product table) |
+| **Hierarchical** | Connection | `connection::policy::connection_step` → `HierarchyStep` | `apply_fragments`, then assign | `product_evaluate_hierarchy` |
+| **Orthogonal** | DoorSystem | Region `step` + `guard_refusal` | Region: `apply_accepted`; guard: `apply_refusal` | Compose region tables |
+| **Timers** | Light dwell; Online watchdog; player track-end | Domain wraps `TimerIntent` | `TimerPort` on the live machine or the engagement | Timer labels (no clocks) |
+| **Automatic (ε)** | Flash → Red | `traffic::policy::automatic_step` | `drain_automatic` after the external apply | `product_evaluate_automatic` |
+
+### Total vs partial (the main fork)
+
+**Total** and **partial** answer one question:
+
+> Given the fixed set of events this machine knows about, must **every** event
+> be handled in **every** state, or may some events be declined?
+
+A traffic light always has an answer for “timer fired” or “emergency” (the
+answer may be “stay flashing”). That is **total**. A file handle does not
+always accept `Read` or a second `Open`. The legal operations right now are a
+**menu**. Illegal ones are **refused**. That is **partial**.
+
+| | **Total** | **Partial (refuse-capable)** |
+|---|-----------|------------------------------|
+| **What happens on an event?** | Always a real transition (a new state, or a self-loop that stays put and still handles the event). | **Accept** or **refuse**. Refuse is a branch of the pure result. |
+| **Everyday analogy** | Every button always does something. | Greyed-out menu items. |
+| **Conversation rules** | Closed set of events; all are always legal. | A small **protocol**: only some moves are legal after others. |
+| **Pure type** | `StepResult { next, cross_cutting, domain }` | `OfferOutcome::Accepted { next, cross_cutting, domain }` or `Refused { reason, next, cross_cutting }` |
+| **Boundary helper** | `apply_accepted` | `apply_offer` — domain runs only on `Accepted` |
+| **Sample** | TrafficLight | FileProtocol — `Open` while already open is refused |
+| **Export tables** | Every state × event cell is an accept row | The same grid; some cells are refuse (observability labels only) |
+
+```text
+Total:    step(s, e)        →  StepResult            →  apply_accepted
+Partial:  step_offer(s, e) →  Accepted | Refused    →  apply_offer
+                                                         (domain only if Accepted)
+```
+
+`Refused` has `reason`, `next`, and `cross_cutting`. It has no domain field, so
+a decline cannot name a lamp write, a file op, or a remote command.
+
+Use **total** when every known event is always meaningful, including self-loops
+that re-arm timers or refresh a lamp. Use **partial** when the machine has a
+menu of legal operations and illegal ones must be declined with cross-cutting
+only.
+
+Hierarchy, orthogonality, timers, and ε change **shape** or **when** a step
+runs. They still sit on this fork.
+
+| Kind | In plain language | Total or partial? |
+|------|-------------------|-------------------|
+| **Hierarchical** | States form a tree. Leaving a leaf can exit parents; entering can enter parents. Effects are ordered fragments. The pure result is `HierarchyStep` (`Handled` / `Unhandled`). The boundary is `apply_fragments`, then assign. | Unhandled is refuse-like. Connection leaves handle some events and pass others up. |
+| **Orthogonal** | Two machines run at once (Latch ∥ Swing). Each region is total. The container can still guard an illegal combination with `apply_refusal`. | Total regions, plus partial guards. |
+| **Timers** | “Fire this event later.” The pure step lists Arm/Cancel intents. `TimerPort` schedules them. When due, the event re-enters `handle` or `engage`. | Same kind as the host machine. |
+| **Automatic (ε)** | After an external event, an intermediate state may finish by itself. `automatic_step` plus `drain_automatic`. Export marks those rows with `ε`. | Same dual-sink shape as the host. |
+
+Pick the outcome shape by kind:
+
+- **Total** → `StepResult` + `apply_accepted`
+- **Partial** → `OfferOutcome` + `apply_offer`
+- **Hierarchy** → `connection_step` → `HierarchyStep` + `apply_fragments`
+- **Timers / automatic** → the host kind’s two lists; the port and the drain run at apply time
+
+Terms: [`docs/glossary.md`](docs/glossary.md). Recipes: [`docs/authoring-guide.md`](docs/authoring-guide.md).
+
+## Must / must not
+
+| Must | Must not |
+|------|----------|
+| Pure step returns dual-sink outcomes only | Ports, clocks, or `apply_cross_cutting` inside a pure step |
+| Kind-correct shared `apply_*` | Domain on refuse; hierarchy via `apply_accepted` |
+| Machine-local domain enum of intents, applied in the vignette | Nest cross-cutting in the domain enum; a third outcome field for timers |
+| `accept_transition_cross_cutting` / `refuse_cross_cutting` with machine extras | A hand-rolled accept/refuse list that drops the shared preamble |
+| Export from pure functions, registered in `export_all_document` | Export from a live `Connection::new` (init runs entry); clocks or `poll_due` in an evaluator |
+| `Arm { event_key: Event::label() }` and a pure `match` mapper | `thread::sleep`; clocks in a pure step |
+| `automatic_step` + `drain_automatic` (`Err` on bound or cycle) | A success value that means “truncated”; a public `Completion` event unless it is truly external |
+
+## Next steps
+
+- **Terms:** [`docs/glossary.md`](docs/glossary.md)
+- **Origins and the port:** [`docs/origins-and-sources.md`](docs/origins-and-sources.md)
+- **Author a machine:** [`docs/authoring-guide.md`](docs/authoring-guide.md)
+- **Timers / Flash ε / watchdog:** [`docs/timers-and-automatic.md`](docs/timers-and-automatic.md)
+- **In-process vs inter-proc:** [`docs/in-process-vs-interproc.md`](docs/in-process-vs-interproc.md)
+- **Visual structure:** open [`docs/machine-examples-visual.html`](docs/machine-examples-visual.html)
+- **Product tables:** regenerate `export.md`; read the effects column for dual-sink labels
