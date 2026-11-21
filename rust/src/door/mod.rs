@@ -1,3 +1,5 @@
+//! Machine: orthogonal. Each region is flat (total). Container guards are partial.
+//!
 //! Live door. Refusals apply cross-cutting only: no actuator, no assign.
 
 pub mod policy;

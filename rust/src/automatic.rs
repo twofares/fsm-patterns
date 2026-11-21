@@ -1,3 +1,5 @@
+//! Machine: automatic (ε).
+//!
 //! Pure drain of eventless (ε) transitions.
 //!
 //! Success means the state is quiescent. Bound and cycle are hard errors.

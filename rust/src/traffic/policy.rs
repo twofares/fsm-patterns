@@ -1,3 +1,5 @@
+//! Machine: flat (total), timers, automatic (ε).
+//!
 //! Traffic light: total flat machine, dwell timers, Flash then an eventless step to Red.
 //!
 //! `step` and `automatic_step` only return data.

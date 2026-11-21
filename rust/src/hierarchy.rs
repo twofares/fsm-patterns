@@ -1,3 +1,5 @@
+//! Machine: hierarchical.
+//!
 //! Hierarchy structure: path, LCA fragment plan, parent-bubble dispatch.
 //!
 //! `plan_transition` orders fragments: exit inside-out exclusive of the lowest

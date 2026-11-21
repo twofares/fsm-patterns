@@ -1,3 +1,5 @@
+//! Machine: CSP / partial.
+//!
 //! File session: partial machine. Closed offers Open. Opened offers Read and Close.
 //! Anything else stays put and declares refusal observability. No file operation is named.
 //! `OfferOutcome::Refused` has no domain field.

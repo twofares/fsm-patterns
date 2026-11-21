@@ -1,3 +1,5 @@
+//! Machine: partial + inter-proc, timers.
+//!
 //! Stateless player engagement. One session per instance. No live current-state field.
 //!
 //! `engage` loads, runs pure `step_offer`, then `apply_offer`: store, cross-cutting,

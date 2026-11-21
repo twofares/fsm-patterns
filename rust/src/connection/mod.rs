@@ -1,3 +1,5 @@
+//! Machine: hierarchical, timers.
+//!
 //! Live connection. `handle` applies each fragment (cross-cutting then domain)
 //! and only then assigns the leaf.
 

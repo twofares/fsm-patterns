@@ -1,3 +1,5 @@
+//! Machine: CSP / partial.
+//!
 //! Live file session. `offer` runs the pure step, then `apply_offer`.
 //! Domain runs only on accept, so a refusal records no file operation.
 

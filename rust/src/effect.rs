@@ -1,3 +1,5 @@
+//! Machine: outcome shapes for flat (total), CSP / partial, and timers.
+//!
 //! Pure outcome shapes and the cross-cutting vocabulary.
 //!
 //! A pure step returns data. It does not touch ports, clocks, or this module's

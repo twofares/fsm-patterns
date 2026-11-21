@@ -1,3 +1,5 @@
+//! Machine: flat (total), CSP / partial, hierarchical, orthogonal, partial + inter-proc, timers, automatic (ε).
+//!
 //! Std-only teaching port of `fsm-patterns`.
 //!
 //! Pure steps declare. Boundaries apply. Copy a vignette into a product;

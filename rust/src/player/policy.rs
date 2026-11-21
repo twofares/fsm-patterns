@@ -1,3 +1,5 @@
+//! Machine: CSP / partial, timers.
+//!
 //! Player menu and domain lists. `step_offer` returns data. It does not load a
 //! session or touch a clock.
 

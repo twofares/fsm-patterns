@@ -1,3 +1,5 @@
+//! Machine: timers.
+//!
 //! Virtual clock and timer bag.
 //!
 //! `poll_due` removes due timers and returns them, including the armed event.

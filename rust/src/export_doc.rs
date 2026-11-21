@@ -1,3 +1,5 @@
+//! Machine: flat (total), CSP / partial, hierarchical, orthogonal, automatic (ε).
+//!
 //! Product export. Pure steps only: no live connection, no clock advance, no timer poll.
 //! PlayerControl has no product table.
 

@@ -1,3 +1,5 @@
+//! Machine: hierarchical, timers.
+//!
 //! Connection: hierarchy. Offline, and Online with Idle and Transferring.
 //!
 //! `connection_step` plans fragments. Idle ↔ Transferring does not exit Online,

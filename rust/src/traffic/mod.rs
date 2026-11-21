@@ -1,3 +1,5 @@
+//! Machine: flat (total), timers, automatic (ε).
+//!
 //! Live traffic light. `handle` drains ε from the successor before it applies.
 //! `Err(DrainFailure)` leaves the light unchanged.
 

@@ -1,3 +1,5 @@
+//! Machine: flat (total), CSP / partial, hierarchical, orthogonal, partial + inter-proc.
+//!
 //! Live demo. Same machines the library ships. Output is computed, not canned.
 
 use crate::automatic::DrainFailure;

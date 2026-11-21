@@ -1,3 +1,5 @@
+//! Machine: orthogonal. Each region is flat (total). Container guards are partial.
+//!
 //! Door: Latch and Swing run at the same time. Each region is total.
 //! The container refuses Open while locked and Lock while the swing is open.
 //! `guard_refusal` is cross-cutting only.

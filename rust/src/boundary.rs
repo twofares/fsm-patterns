@@ -1,3 +1,5 @@
+//! Machine: apply paths for flat (total), CSP / partial, hierarchical, and orthogonal guards.
+//!
 //! Shared boundary helpers. Vignettes call these. They do not register transitions.
 //!
 //! Assign-then-apply (`apply_accepted`, `apply_offer`): assign, then cross-cutting,
