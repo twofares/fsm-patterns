@@ -17,6 +17,7 @@ use policy::{
     ThinPlayerCommand,
 };
 
+/// Performs each domain intent in list order. Does not assign the mode or emit cross-cutting.
 pub fn apply_domain_player(
     domain: &[PlayerEffect],
     player: &mut RecordingBag<ThinPlayerCommand>,
@@ -30,6 +31,7 @@ pub fn apply_domain_player(
     }
 }
 
+/// This is the mode.
 #[derive(Debug, Clone)]
 pub struct SessionStore<S> {
     held: Option<S>,
@@ -75,6 +77,7 @@ pub struct DueFireResult {
     pub result: EngagementResult,
 }
 
+/// No current-mode field; owns the store, the player port, and the timer bag.
 pub struct PlayerEngagement {
     pub session_id: String,
     pub clock: VirtualClock,

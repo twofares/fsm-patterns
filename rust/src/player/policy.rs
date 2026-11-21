@@ -8,6 +8,7 @@ use crate::effect::{
 pub const PLAYER_TRACK_TIMER_ID: &str = "player.track";
 pub const TRACK_DURATION_MS: u64 = 180_000;
 
+/// Closed set of modes the step matches on; `label` is for logs and tables.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerState {
     Idle,
@@ -25,6 +26,7 @@ impl PlayerState {
     }
 }
 
+/// Closed alphabet for this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerEvent {
     Play,
@@ -54,6 +56,7 @@ pub fn player_event_from_timer_key(event_key: &str) -> Option<PlayerEvent> {
     }
 }
 
+/// The command delivered on accept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThinPlayerCommand {
     Play,
@@ -73,6 +76,7 @@ impl ThinPlayerCommand {
     }
 }
 
+/// Intents the boundary performs, with no cross-cutting variant; arm and cancel are a `TimerIntent` variant, not a third list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlayerEffect {
     Remote(ThinPlayerCommand),

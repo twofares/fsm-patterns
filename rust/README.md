@@ -100,3 +100,8 @@ For a partial protocol, use `OfferOutcome` so a refusal cannot name a domain
 intent. For a tree of states, plan fragments, `apply_fragments`, then assign.
 Arm and cancel timers in the domain list, in the order the port should see them.
 Do not add a framework trait that machines must implement to register transitions.
+
+- Make state and event `Copy` enums. Pass them by value into the pure step.
+- Make the domain type an enum of intents. The live method is the only place that performs them.
+- Keep cross-cutting in `CrossCuttingEffect`. A domain enum that contains audit, metric, or trace has mixed the two lists.
+- For a stateless session, do not add a current-mode field. Load, step, store.

@@ -9,6 +9,7 @@ use crate::effect::CrossCuttingEnv;
 
 use policy::{step_offer, FileEffect, FileEvent, FileState};
 
+/// The recorded write delivered on accept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileOp {
     Open,
@@ -26,6 +27,7 @@ impl FileOp {
     }
 }
 
+/// Performs each domain intent in list order. Does not assign the mode or emit cross-cutting.
 pub fn apply_domain_file(domain: &[FileEffect], port: &mut RecordingBag<FileOp>) {
     for effect in domain {
         let op = match effect {
@@ -37,6 +39,7 @@ pub fn apply_domain_file(domain: &[FileEffect], port: &mut RecordingBag<FileOp>)
     }
 }
 
+/// Owns the current mode, `CrossCuttingEnv`, and the ports; the transition match stays in `policy`.
 pub struct FileProtocol {
     pub state: FileState,
     pub cross_cutting: CrossCuttingEnv,

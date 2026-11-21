@@ -14,12 +14,14 @@ use policy::{
     ConnectionEffect,
 };
 
+/// The recorded write delivered on accept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionOp {
     Opened,
     Closed,
 }
 
+/// Where intents become writes; a second device is a second field, not a port trait.
 pub struct ConnectionPort {
     pub sessions: RecordingBag<SessionOp>,
     heartbeats: u32,
@@ -48,6 +50,7 @@ impl Default for ConnectionPort {
     }
 }
 
+/// Performs each domain intent in list order. Does not assign the mode or emit cross-cutting.
 pub fn apply_domain_connection(
     domain: &[ConnectionEffect],
     port: &mut ConnectionPort,
@@ -63,6 +66,7 @@ pub fn apply_domain_connection(
     }
 }
 
+/// Owns the current mode, `CrossCuttingEnv`, and the ports; the transition match stays in `policy`.
 pub struct Connection {
     pub state: ConnState,
     pub cross_cutting: CrossCuttingEnv,

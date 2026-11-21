@@ -6,6 +6,7 @@ use crate::effect::{
     accept_transition_cross_cutting, metric_inc, refuse_cross_cutting, OfferOutcome,
 };
 
+/// Closed set of modes the step matches on; `label` is for logs and tables.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileState {
     Closed,
@@ -21,6 +22,7 @@ impl FileState {
     }
 }
 
+/// Closed alphabet for this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileEvent {
     Open,
@@ -38,6 +40,7 @@ impl FileEvent {
     }
 }
 
+/// Intents the boundary performs, with no cross-cutting variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FileEffect {
     OpenHandle,

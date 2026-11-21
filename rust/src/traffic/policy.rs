@@ -11,6 +11,7 @@ pub const DWELL_RED_MS: u64 = 30_000;
 pub const DWELL_GREEN_MS: u64 = 25_000;
 pub const DWELL_YELLOW_MS: u64 = 5_000;
 
+/// Closed set of modes the step matches on; `label` is for logs and tables.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LightState {
     Red,
@@ -30,6 +31,7 @@ impl LightState {
     }
 }
 
+/// Closed alphabet for this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LightEvent {
     Tick,
@@ -55,6 +57,7 @@ pub fn light_event_from_timer_key(event_key: &str) -> Option<LightEvent> {
     }
 }
 
+/// Intents the boundary performs, with no cross-cutting variant; arm and cancel are a `TimerIntent` variant, not a third list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LightEffect {
     DriveLamp { color_label: String },

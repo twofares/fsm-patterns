@@ -11,6 +11,7 @@ use policy::{
     SwingEffect, SwingEvent, SwingState,
 };
 
+/// Where intents become writes; a second device is a second field, not a port trait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DoorActuator {
     EnergizeStrike,
@@ -28,6 +29,7 @@ impl DoorActuator {
     }
 }
 
+/// Performs each domain intent in list order. Does not assign the mode or emit cross-cutting.
 pub fn apply_domain_latch(domain: &[LatchEffect], port: &mut RecordingBag<DoorActuator>) {
     for effect in domain {
         let actuator = match effect {
@@ -38,6 +40,7 @@ pub fn apply_domain_latch(domain: &[LatchEffect], port: &mut RecordingBag<DoorAc
     }
 }
 
+/// Performs each domain intent in list order. Does not assign the mode or emit cross-cutting.
 pub fn apply_domain_swing(domain: &[SwingEffect], port: &mut RecordingBag<DoorActuator>) {
     for effect in domain {
         match effect {
@@ -46,6 +49,7 @@ pub fn apply_domain_swing(domain: &[SwingEffect], port: &mut RecordingBag<DoorAc
     }
 }
 
+/// Owns the current mode, `CrossCuttingEnv`, and the ports; the transition match stays in `policy`.
 pub struct DoorSystem {
     pub cross_cutting: CrossCuttingEnv,
     pub actuators: RecordingBag<DoorActuator>,

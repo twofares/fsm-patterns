@@ -14,6 +14,7 @@ use policy::{
     automatic_step, light_event_from_timer_key, step, LightEffect, LightEvent, LightState,
 };
 
+/// Performs each domain intent in list order. Does not assign the mode or emit cross-cutting.
 pub fn apply_domain_light(
     domain: &[LightEffect],
     lamp: &mut RecordingBag<String>,
@@ -27,6 +28,7 @@ pub fn apply_domain_light(
     }
 }
 
+/// Owns the current mode, `CrossCuttingEnv`, and the ports; the transition match stays in `policy`.
 pub struct TrafficLight {
     pub state: LightState,
     pub cross_cutting: CrossCuttingEnv,

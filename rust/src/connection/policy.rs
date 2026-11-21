@@ -16,6 +16,7 @@ pub const CONNECTION_WATCHDOG_ID: &str = "connection.online.watchdog";
 pub const CONNECTION_WATCHDOG_MS: u64 = 30_000;
 const MACHINE: &str = "Connection";
 
+/// Closed set of modes the step matches on; `name` is for logs and tables.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnState {
     Offline,
@@ -35,6 +36,7 @@ impl ConnState {
     }
 }
 
+/// Closed alphabet for this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnEvent {
     Connect,
@@ -73,6 +75,7 @@ pub fn parent_of(state: &ConnState) -> Option<ConnState> {
     }
 }
 
+/// Intents the boundary performs, with no cross-cutting variant; arm and cancel are a `TimerIntent` variant, not a third list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ConnectionEffect {
     IncHeartbeat,

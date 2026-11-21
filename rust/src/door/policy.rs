@@ -7,6 +7,7 @@ use crate::effect::{
     StepResult,
 };
 
+/// Closed set of modes the step matches on; `label` is for logs and tables.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LatchState {
     Locked,
@@ -22,6 +23,7 @@ impl LatchState {
     }
 }
 
+/// Closed alphabet for this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LatchEvent {
     Lock,
@@ -37,6 +39,7 @@ impl LatchEvent {
     }
 }
 
+/// Intents the boundary performs, with no cross-cutting variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LatchEffect {
     EnergizeStrike,
@@ -52,6 +55,7 @@ impl LatchEffect {
     }
 }
 
+/// Closed set of modes the step matches on; `label` is for logs and tables.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwingState {
     Closed,
@@ -67,6 +71,7 @@ impl SwingState {
     }
 }
 
+/// Closed alphabet for this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwingEvent {
     OpenDoor,
@@ -82,6 +87,7 @@ impl SwingEvent {
     }
 }
 
+/// Intents the boundary performs, with no cross-cutting variant.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SwingEffect {
     SoundChime,
@@ -95,6 +101,7 @@ impl SwingEffect {
     }
 }
 
+/// Closed alphabet for this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DoorEvent {
     Unlock,
