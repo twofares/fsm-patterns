@@ -51,7 +51,7 @@ errors. `InvalidCap` covers a negative cap. Success has no truncated flag.
 
 ## Recipe: timers on a total flat machine (TrafficLight)
 
-**Reference:** `src/traffic/policy.rs`, `src/traffic/mod.rs`.
+**Reference:** `src/traffic/policy.rs`, `src/traffic.rs`.
 
 1. A timeout event with a stable `label()` (`LightEvent::DwellElapsed`).
 2. Domain variant: `LightEffect::Timer(TimerIntent)`.
@@ -89,7 +89,7 @@ fire later.
 
 ## Recipe: hierarchical cancel-on-exit (Connection watchdog)
 
-**Reference:** `src/connection/policy.rs`, `src/connection/mod.rs`.
+**Reference:** `src/connection/policy.rs`, `src/connection.rs`.
 
 1. Domain variant: `ConnectionEffect::Timer(TimerIntent)`.
 2. Online **enter** domain, in order: `OpenSession`, then

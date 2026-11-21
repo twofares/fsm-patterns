@@ -7,7 +7,7 @@ helpers. The difference is **what the assign and domain closures close over**.
 | Style | Modules | Ownership of state | Domain apply |
 |-------|---------|--------------------|--------------|
 | **In-process** | `traffic`, `file_protocol`, `connection`, `door`, plus `boundary` / `timer` / `automatic` | A live field on the struct (`state`, `latch` / `swing`) | Same-stack bags and `TimerPort` via `apply_accepted`, `apply_offer`, or `apply_fragments` |
-| **Inter-proc / stateless** | `player` | [`SessionStore`](../src/player/mod.rs) `load` / `store` | [`ThinPlayerCommand`](../src/player/policy.rs) recorded on a bag, plus a boundary-owned [`TimerPort`](../src/timer.rs), via the **same** `apply_offer` |
+| **Inter-proc / stateless** | `player` | [`SessionStore`](../src/player.rs) `load` / `store` | [`ThinPlayerCommand`](../src/player/policy.rs) recorded on a bag, plus a boundary-owned [`TimerPort`](../src/timer.rs), via the **same** `apply_offer` |
 
 High-level overview: [README](../README.md). Authoring: [authoring-guide.md](authoring-guide.md).
 Timers (in-process): [timers-and-automatic.md](timers-and-automatic.md).
@@ -176,4 +176,4 @@ accept. A refuse returns an empty `delivered` list.
 - [timers-and-automatic.md](timers-and-automatic.md) — in-process `TimerPort` recipes
 - [glossary.md](glossary.md) — dual-sink, menu, offer
 - Source: `src/player/`
-- Tests: `#[cfg(test)]` in `src/player/mod.rs` and `src/player/policy.rs`
+- Tests: `#[cfg(test)]` in `src/player.rs` and `src/player/policy.rs`

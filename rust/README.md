@@ -120,7 +120,8 @@ Cross-cutting families are `Audit`, `Metric`, and `Trace` on one list. Domain
 types stay in the vignette (`LightEffect`, `FileEffect`, `ConnectionEffect`,
 `LatchEffect`, `SwingEffect`, `PlayerEffect`).
 
-Each vignette is a folder. Pure steps and those domain types live in `policy`
+Each vignette is a parent file plus a `policy` submodule (`traffic.rs` and
+`traffic/policy.rs`). Pure steps and those domain types live in `policy`
 (`traffic::policy::step`, `file_protocol::policy::step_offer`,
 `connection::policy::connection_step`, `door::policy::latch_step`,
 `door::policy::swing_step`, `door::policy::guard_refusal`, `player::policy::step_offer`).

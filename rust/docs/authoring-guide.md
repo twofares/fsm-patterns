@@ -9,8 +9,9 @@ In-process vs inter-proc boundaries: [in-process-vs-interproc.md](in-process-vs-
 `boundary::apply_*`. For stateless load → step → store → remote deliver, see
 the inter-proc section and the `player` module.
 
-Each vignette is a folder. Pure steps and domain enums live in `policy`.
-The live machine stays in the parent and does not re-export the policy step.
+Each vignette is a parent file plus a `policy` submodule (`traffic.rs` and
+`traffic/policy.rs`). Pure steps and domain enums live in `policy`.
+The live machine stays in the parent file and does not re-export the policy step.
 Call `hierarchy::path_from_root`, `plan_transition`, and
 `dispatch_with_delegation` from `policy` (or from init). Do not add thin
 re-exports of those helpers on the parent module.
@@ -70,7 +71,7 @@ declined. Teaching contrast:
 [README — Total vs partial](../README.md#total-vs-partial-the-main-fork).
 
 **Files:** `src/traffic/policy.rs` (`step`, `automatic_step`, `LightEffect`),
-`src/traffic/mod.rs` (`TrafficLight`).
+`src/traffic.rs` (`TrafficLight`).
 
 1. `step(state, event) -> StepResult` with `accept_transition_cross_cutting`
    plus extras, and a domain list.
@@ -98,7 +99,7 @@ pure step → assign next → apply_cross_cutting → apply_domain
 operations, or a small **protocol** (open, then read or close). Domain I/O
 exists only on `Accepted`. `Refused` has no domain field.
 
-**Files:** `src/file_protocol/policy.rs`, `src/file_protocol/mod.rs`.
+**Files:** `src/file_protocol/policy.rs`, `src/file_protocol.rs`.
 
 1. `step_offer(state, event) -> OfferOutcome`. Match `Accepted` and `Refused`.
 2. Refuse via `refuse_cross_cutting` (metric + trace + audit). Accept extras
@@ -111,7 +112,7 @@ exists only on `Accepted`. `Refused` has no domain field.
 
 ## Hierarchical (copy Connection, not TrafficLight)
 
-**Files:** `src/connection/policy.rs`, `src/connection/mod.rs`.
+**Files:** `src/connection/policy.rs`, `src/connection.rs`.
 
 1. Leaves plus `parent_of`. Pure `on_event` returns a vignette-local
    `HandleResult`.
@@ -142,7 +143,7 @@ dispatch is `hierarchy::dispatch_with_delegation`, bound once as
 
 ## Orthogonal (copy DoorSystem)
 
-**Files:** `src/door/policy.rs`, `src/door/mod.rs`.
+**Files:** `src/door/policy.rs`, `src/door.rs`.
 
 1. Regions use the total-flat recipe (`latch_step`, `swing_step`) and
    `apply_accepted`.
@@ -168,7 +169,7 @@ multi-session demo constructs **N** engagements (each owns store, commands,
 timers, and cross-cutting; they may share a `VirtualClock`). Full contrast:
 [in-process-vs-interproc.md](in-process-vs-interproc.md).
 
-**Files:** `src/player/policy.rs`, `src/player/mod.rs`.
+**Files:** `src/player/policy.rs`, `src/player.rs`.
 
 1. Pure partial machine: `step_offer(state, event) -> OfferOutcome`.
 2. Domain: `PlayerEffect::Remote(ThinPlayerCommand)` and
