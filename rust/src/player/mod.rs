@@ -12,16 +12,13 @@ use crate::boundary::apply_offer;
 use crate::effect::{CrossCuttingEnv, OfferOutcome};
 use crate::timer::{TimerPort, VirtualClock};
 
-use policy::{
-    player_event_from_timer_key, step_offer, PlayerEffect, PlayerEvent, PlayerState,
-    ThinPlayerCommand,
-};
+use policy::{step_offer, PlayerEffect, PlayerEvent, PlayerState, ThinPlayerCommand};
 
 /// Performs each domain intent in list order. Does not assign the mode or emit cross-cutting.
 pub fn apply_domain_player(
     domain: &[PlayerEffect],
     player: &mut RecordingBag<ThinPlayerCommand>,
-    timers: &mut TimerPort,
+    timers: &mut TimerPort<PlayerEvent>,
 ) {
     for effect in domain {
         match effect {
@@ -84,7 +81,7 @@ pub struct PlayerEngagement {
     pub store: SessionStore<PlayerState>,
     pub commands: RecordingBag<ThinPlayerCommand>,
     pub cross_cutting: CrossCuttingEnv,
-    pub timers: TimerPort,
+    pub timers: TimerPort<PlayerEvent>,
     initial: PlayerState,
 }
 
@@ -156,8 +153,7 @@ impl PlayerEngagement {
         let due = self.timers.poll_due();
         let mut fired = Vec::new();
         for timeout in due {
-            let event = player_event_from_timer_key(&timeout.event_key)
-                .unwrap_or_else(|| panic!("unknown timer eventKey={}", timeout.event_key));
+            let event = timeout.event;
             let result = self.engage(event);
             fired.push(DueFireResult { event, result });
         }
@@ -169,7 +165,6 @@ impl PlayerEngagement {
 mod tests {
     use super::policy::TRACK_DURATION_MS;
     use super::*;
-    use crate::effect::TimerIntent;
 
     #[test]
     fn pause_on_fresh_idle_is_refused_and_delivers_nothing() {
@@ -232,18 +227,5 @@ mod tests {
             b.commands.items(),
             &[ThinPlayerCommand::Play, ThinPlayerCommand::Next]
         );
-    }
-
-    #[test]
-    fn unknown_timer_key_fails_hard() {
-        let mut player = PlayerEngagement::new("x");
-        player.timers.apply(&TimerIntent::Arm {
-            id: "x".into(),
-            delay_ms: 0,
-            event_key: "NotAPlayerEvent".into(),
-        });
-        let result =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| player.fire_due_timeouts()));
-        assert!(result.is_err());
     }
 }

@@ -138,9 +138,9 @@ Flat and CSP assign **before** applying effects. Hierarchy applies fragments
 
 **automatic transition (ε)**
 A step that runs **without** a new external event. Pure code:
-`automatic_step(state)` returns `Some(StepResult)` or `None`. After an
-external event, [`drain_automatic`](#drain_automatic) collects those
-microsteps. Export labels the event column `ε`.
+`automatic_step(state)` returns `Some(StepResult)` or `None`.
+[`drain_automatic`](#drain_automatic) collects those microsteps from the
+successor before the boundary applies. Export labels the event column `ε`.
 
 **boundary**
 The impure shell around a pure step: apply effects, talk to bags and clocks,
@@ -199,7 +199,9 @@ remains.
 `Bound { steps_taken }` when the cap is hit and an edge remains.
 `Cycle { steps_taken }` when a state repeats. `InvalidCap` when the cap is
 negative. These are `Err` values. Success has no truncated flag.
-`TrafficLight::handle` panics if the drain returns `Err`.
+`TrafficLight::handle` and `TrafficLight::fire_due_timeouts` return this `Err`.
+`handle` applies nothing when the drain fails. `demo_text` returns the same
+error. `src/bin/demo.rs` reports it with `expect`.
 
 **dual-sink**
 Each pure outcome carries (or may carry) **two** separate lists:
@@ -219,10 +221,10 @@ light advances. Flash cancels dwell and does not re-arm.
 Teaching and export name for an eventless automatic transition. See
 [automatic transition](#automatic-transition-ε).
 
-**event_key**
-String stored when arming a timer. It equals the timeout event’s `label()`,
-so the boundary maps the string back to a real event with a plain `match`
-(or an equality check). Example: `LightEvent::DwellElapsed.label()`.
+**event**
+The event enum stored on `TimerIntent::Arm` and returned on
+`ScheduledTimeout`. `fire_due_timeouts` re-enters with `timeout.event`.
+It is not a label string. Example: `LightEvent::DwellElapsed`.
 
 **export / product evaluation**
 Tables and Mermaid built by calling the **pure** step for many state × event
@@ -233,8 +235,10 @@ pairs, without bags or clocks. Helpers: `product_evaluate_total`,
 
 **export_label / label / name**
 Stable strings for tables and logs. States and events expose `label()`
-(`ConnState` uses `name()`). Domain effects and `TimerIntent` expose
-`export_label()`.
+(`ConnState` uses `name()`). Domain effects expose `export_label()`.
+`TimerIntent::export_label` takes a label function. Vignettes pass
+`|event| event.label().to_string()`. The dwell arm stays
+`Timer.Arm(light.dwell,30000ms,DwellElapsed)`.
 
 **EffectFragment / FragmentedStepEffects**
 In hierarchy, one transition is a **sequence of packages** (exit, transition,
@@ -248,8 +252,10 @@ Inter-proc: one due-timer re-engage (`event` + `EngagementResult`).
 `result.accepted` may be false if state and schedule disagree.
 
 **fire_due_timeouts**
-Ask the timer bag what is due, map each `event_key` to an event, re-enter the
-normal path. In-process: `TrafficLight` and `Connection` call `handle`.
+Ask the timer bag what is due and re-enter the normal path with
+`timeout.event`. `Connection` calls `handle`. `TrafficLight` calls `handle`
+and returns `Result<_, DrainFailure>`. On `Err`, that timeout and every later
+due timeout are put back, and the failed `handle` leaves the light unchanged.
 Inter-proc: `PlayerEngagement::fire_due_timeouts` calls `engage` on the same
 instance and returns a [`DueFireResult`](#duefireresult) per due entry.
 Export does not call it.
@@ -356,8 +362,9 @@ Always accepted by type. An empty domain list is still an accept.
 ## T–Z
 
 **TimerIntent**
-Pure scheduling request: `Arm { id, delay_ms, event_key }` or `Cancel { id }`.
-Stored in the **domain** list. Applied by [`TimerPort`](#timerport).
+Pure scheduling request: `Arm { id, delay_ms, event }` or `Cancel { id }`.
+`event` is the vignette event enum. `id` is a `String`. Stored in the
+**domain** list. Applied by [`TimerPort`](#timerport).
 
 **TimerPort**
 Boundary schedule bag: pending timers, an injected `VirtualClock`, `apply` /
@@ -396,7 +403,7 @@ engagement instance.** Sample: `player::PlayerEngagement`. Full contrast:
 | Hierarchical | `HierarchyStep` | `apply_fragments`, then assign | Handled or unhandled, with parent exit/enter |
 | Orthogonal region | `StepResult` | `apply_accepted` | Total inside each region |
 | Orthogonal guard | refuse CC list | `apply_refusal` | The whole system says no, cross-cutting only |
-| Timers / ε | same as host kind | multi-bag apply, or drain after the external step | When steps run, not a separate accept/refuse kind |
+| Timers / ε | same as host kind | multi-bag apply, or drain the successor before apply | When steps run, not a separate accept/refuse kind |
 
 Full prose: [README — Total vs partial](../README.md#total-vs-partial-the-main-fork).
 In-process vs inter-proc: [in-process-vs-interproc.md](in-process-vs-interproc.md).

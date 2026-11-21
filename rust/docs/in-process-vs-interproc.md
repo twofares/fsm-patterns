@@ -141,7 +141,7 @@ engage(event):
 fire_due_timeouts():
   // poll_due removes every currently due timer first
   for due in timers.poll_due():
-      result = engage(player_event_from_timer_key(due.event_key))
+      result = engage(due.event)
       // DueFireResult { event, result }
       // "fired" means re-engaged
       // result.accepted may be false if state and schedule disagree

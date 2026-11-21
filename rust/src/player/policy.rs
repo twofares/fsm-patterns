@@ -48,14 +48,6 @@ impl PlayerEvent {
     }
 }
 
-pub fn player_event_from_timer_key(event_key: &str) -> Option<PlayerEvent> {
-    if event_key == PlayerEvent::TrackEnded.label() {
-        Some(PlayerEvent::TrackEnded)
-    } else {
-        None
-    }
-}
-
 /// The command delivered on accept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThinPlayerCommand {
@@ -80,14 +72,14 @@ impl ThinPlayerCommand {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlayerEffect {
     Remote(ThinPlayerCommand),
-    Timer(TimerIntent),
+    Timer(TimerIntent<PlayerEvent>),
 }
 
 impl PlayerEffect {
     pub fn export_label(&self) -> String {
         match self {
             PlayerEffect::Remote(command) => format!("Remote.{}", command.label()),
-            PlayerEffect::Timer(intent) => intent.export_label(),
+            PlayerEffect::Timer(intent) => intent.export_label(|event| event.label().to_string()),
         }
     }
 }
@@ -102,7 +94,7 @@ fn arm_track() -> PlayerEffect {
     PlayerEffect::Timer(TimerIntent::Arm {
         id: PLAYER_TRACK_TIMER_ID.to_string(),
         delay_ms: TRACK_DURATION_MS,
-        event_key: PlayerEvent::TrackEnded.label().to_string(),
+        event: PlayerEvent::TrackEnded,
     })
 }
 
@@ -146,16 +138,34 @@ pub fn domain_skip_from_paused() -> Vec<PlayerEffect> {
     ]
 }
 
-pub fn menu(state: PlayerState) -> &'static [PlayerEvent] {
-    match state {
-        PlayerState::Idle => &[PlayerEvent::Play],
-        PlayerState::Playing => &[
-            PlayerEvent::Pause,
-            PlayerEvent::Skip,
-            PlayerEvent::TrackEnded,
-        ],
-        PlayerState::Paused => &[PlayerEvent::Resume, PlayerEvent::Skip],
+fn accepted(state: PlayerState, event: PlayerEvent) -> Option<(PlayerState, Vec<PlayerEffect>)> {
+    match (state, event) {
+        (PlayerState::Idle, PlayerEvent::Play) => {
+            Some((PlayerState::Playing, domain_start_playback()))
+        }
+        (PlayerState::Playing, PlayerEvent::Pause) => Some((PlayerState::Paused, domain_pause())),
+        (PlayerState::Playing, PlayerEvent::Skip | PlayerEvent::TrackEnded) => {
+            Some((PlayerState::Playing, domain_advance_track()))
+        }
+        (PlayerState::Paused, PlayerEvent::Resume) => Some((PlayerState::Playing, domain_resume())),
+        (PlayerState::Paused, PlayerEvent::Skip) => {
+            Some((PlayerState::Playing, domain_skip_from_paused()))
+        }
+        _ => None,
     }
+}
+
+pub fn menu(state: PlayerState) -> Vec<PlayerEvent> {
+    [
+        PlayerEvent::Play,
+        PlayerEvent::Pause,
+        PlayerEvent::Resume,
+        PlayerEvent::Skip,
+        PlayerEvent::TrackEnded,
+    ]
+    .into_iter()
+    .filter(|event| accepted(state, *event).is_some())
+    .collect()
 }
 
 fn menu_text(events: &[PlayerEvent]) -> String {
@@ -169,9 +179,9 @@ pub fn step_offer(
     state: PlayerState,
     event: PlayerEvent,
 ) -> OfferOutcome<PlayerState, PlayerEffect> {
-    let offered = menu(state);
-    if !offered.contains(&event) {
-        let reason = format!("event not in current menu {}; refused", menu_text(offered));
+    let Some((next, domain)) = accepted(state, event) else {
+        let offered = menu(state);
+        let reason = format!("event not in current menu {}; refused", menu_text(&offered));
         return OfferOutcome::Refused {
             cross_cutting: refuse_cross_cutting(
                 "PlayerControl",
@@ -185,24 +195,6 @@ pub fn step_offer(
             reason,
             next: state,
         };
-    }
-    let next = match (state, event) {
-        (PlayerState::Idle, PlayerEvent::Play) => PlayerState::Playing,
-        (PlayerState::Playing, PlayerEvent::Pause) => PlayerState::Paused,
-        (PlayerState::Playing, PlayerEvent::Skip | PlayerEvent::TrackEnded) => PlayerState::Playing,
-        (PlayerState::Paused, PlayerEvent::Resume | PlayerEvent::Skip) => PlayerState::Playing,
-        _ => panic!("step_offer accepted outside menu: {state:?} + {event:?}"),
-    };
-    let domain = match event {
-        PlayerEvent::Play => domain_start_playback(),
-        PlayerEvent::Pause => domain_pause(),
-        PlayerEvent::Resume => domain_resume(),
-        PlayerEvent::TrackEnded => domain_advance_track(),
-        PlayerEvent::Skip => match state {
-            PlayerState::Paused => domain_skip_from_paused(),
-            PlayerState::Playing => domain_advance_track(),
-            PlayerState::Idle => panic!("Skip accepted outside menu: Idle"),
-        },
     };
     OfferOutcome::Accepted {
         next,

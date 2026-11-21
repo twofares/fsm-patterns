@@ -80,72 +80,46 @@ impl DoorSystem {
             return false;
         }
         match event {
-            DoorEvent::Unlock => {
-                let result = latch_step(self.latch, LatchEvent::Unlock);
-                let DoorSystem {
-                    cross_cutting,
-                    actuators,
-                    latch,
-                    ..
-                } = self;
-                apply_accepted(
-                    &result,
-                    cross_cutting,
-                    actuators,
-                    apply_domain_latch,
-                    |next| *latch = *next,
-                );
-            }
-            DoorEvent::Lock => {
-                let result = latch_step(self.latch, LatchEvent::Lock);
-                let DoorSystem {
-                    cross_cutting,
-                    actuators,
-                    latch,
-                    ..
-                } = self;
-                apply_accepted(
-                    &result,
-                    cross_cutting,
-                    actuators,
-                    apply_domain_latch,
-                    |next| *latch = *next,
-                );
-            }
-            DoorEvent::Open => {
-                let result = swing_step(self.swing, SwingEvent::OpenDoor);
-                let DoorSystem {
-                    cross_cutting,
-                    actuators,
-                    swing,
-                    ..
-                } = self;
-                apply_accepted(
-                    &result,
-                    cross_cutting,
-                    actuators,
-                    apply_domain_swing,
-                    |next| *swing = *next,
-                );
-            }
-            DoorEvent::Close => {
-                let result = swing_step(self.swing, SwingEvent::CloseDoor);
-                let DoorSystem {
-                    cross_cutting,
-                    actuators,
-                    swing,
-                    ..
-                } = self;
-                apply_accepted(
-                    &result,
-                    cross_cutting,
-                    actuators,
-                    apply_domain_swing,
-                    |next| *swing = *next,
-                );
-            }
+            DoorEvent::Unlock => self.apply_latch(LatchEvent::Unlock),
+            DoorEvent::Lock => self.apply_latch(LatchEvent::Lock),
+            DoorEvent::Open => self.apply_swing(SwingEvent::OpenDoor),
+            DoorEvent::Close => self.apply_swing(SwingEvent::CloseDoor),
         }
         true
+    }
+
+    fn apply_latch(&mut self, event: LatchEvent) {
+        let result = latch_step(self.latch, event);
+        let DoorSystem {
+            cross_cutting,
+            actuators,
+            latch,
+            ..
+        } = self;
+        apply_accepted(
+            &result,
+            cross_cutting,
+            actuators,
+            apply_domain_latch,
+            |next| *latch = *next,
+        );
+    }
+
+    fn apply_swing(&mut self, event: SwingEvent) {
+        let result = swing_step(self.swing, event);
+        let DoorSystem {
+            cross_cutting,
+            actuators,
+            swing,
+            ..
+        } = self;
+        apply_accepted(
+            &result,
+            cross_cutting,
+            actuators,
+            apply_domain_swing,
+            |next| *swing = *next,
+        );
     }
 }
 

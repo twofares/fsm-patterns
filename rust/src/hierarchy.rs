@@ -112,18 +112,21 @@ pub fn common_prefix_length<S: PartialEq>(a: &[S], b: &[S]) -> usize {
     i
 }
 
-#[allow(clippy::too_many_arguments)]
+pub struct PlanTransition<'a, S, D> {
+    pub from: &'a S,
+    pub to: &'a S,
+    pub event_label: &'a str,
+    pub handler_domain: Vec<D>,
+    pub machine_name: &'a str,
+    pub transition_extras: Vec<CrossCuttingEffect>,
+}
+
 pub fn plan_transition<S, D, Name, Parent, Enter, Exit>(
-    from: &S,
-    to: &S,
-    event_label: &str,
-    handler_domain: Vec<D>,
-    machine_name: &str,
+    plan: PlanTransition<'_, S, D>,
     name_of: Name,
     parent_of: Parent,
     mut enter_effects: Enter,
     mut exit_effects: Exit,
-    transition_extras: Vec<CrossCuttingEffect>,
 ) -> FragmentedStepEffects<D>
 where
     S: Clone + PartialEq,
@@ -132,6 +135,14 @@ where
     Enter: FnMut(&S, &str) -> FragmentedStepEffects<D>,
     Exit: FnMut(&S, &str) -> FragmentedStepEffects<D>,
 {
+    let PlanTransition {
+        from,
+        to,
+        event_label,
+        handler_domain,
+        machine_name,
+        transition_extras,
+    } = plan;
     let from_path = path_from_root(from.clone(), &parent_of);
     let to_path = path_from_root(to.clone(), &parent_of);
     let lca_index = common_prefix_length(&from_path, &to_path);
@@ -219,11 +230,14 @@ mod tests {
     #[test]
     fn plan_exits_inside_out_then_enters_outside_in() {
         let effects = plan_transition(
-            &Node::Leaf,
-            &Node::Other,
-            "Go",
-            Vec::<String>::new(),
-            "Demo",
+            PlanTransition {
+                from: &Node::Leaf,
+                to: &Node::Other,
+                event_label: "Go",
+                handler_domain: Vec::<String>::new(),
+                machine_name: "Demo",
+                transition_extras: vec![metric_inc("demo.extra")],
+            },
             |n| format!("{n:?}"),
             parent,
             |node, _| {
@@ -246,7 +260,6 @@ mod tests {
                     vec![format!("exit-{node:?}")],
                 )
             },
-            vec![metric_inc("demo.extra")],
         );
         let labels = effects.export_labels(|d| d.clone());
         assert_eq!(

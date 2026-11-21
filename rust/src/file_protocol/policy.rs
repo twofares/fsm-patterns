@@ -58,11 +58,26 @@ impl FileEffect {
     }
 }
 
-pub fn menu(state: FileState) -> &'static [FileEvent] {
-    match state {
-        FileState::Closed => &[FileEvent::Open],
-        FileState::Opened => &[FileEvent::Read, FileEvent::Close],
+fn accepted(state: FileState, event: FileEvent) -> Option<(FileState, Vec<FileEffect>)> {
+    match (state, event) {
+        (FileState::Closed, FileEvent::Open) => {
+            Some((FileState::Opened, vec![FileEffect::OpenHandle]))
+        }
+        (FileState::Opened, FileEvent::Read) => {
+            Some((FileState::Opened, vec![FileEffect::ReadChunk]))
+        }
+        (FileState::Opened, FileEvent::Close) => {
+            Some((FileState::Closed, vec![FileEffect::CloseHandle]))
+        }
+        _ => None,
     }
+}
+
+pub fn menu(state: FileState) -> Vec<FileEvent> {
+    [FileEvent::Open, FileEvent::Read, FileEvent::Close]
+        .into_iter()
+        .filter(|event| accepted(state, *event).is_some())
+        .collect()
 }
 
 fn menu_text(events: &[FileEvent]) -> String {
@@ -70,21 +85,12 @@ fn menu_text(events: &[FileEvent]) -> String {
     format!("[{}]", labels.join(", "))
 }
 
-pub fn pure_when_accepted(state: FileState, event: FileEvent) -> FileState {
-    match (state, event) {
-        (FileState::Closed, FileEvent::Open) => FileState::Opened,
-        (FileState::Opened, FileEvent::Read) => FileState::Opened,
-        (FileState::Opened, FileEvent::Close) => FileState::Closed,
-        _ => panic!("pure_when_accepted called outside menu: {state:?} + {event:?}"),
-    }
-}
-
 /// Accept carries domain. `OfferOutcome::Refused` has no domain field,
 /// so a decline cannot name I/O. `FileProtocol::offer` applies the result.
 pub fn step_offer(state: FileState, event: FileEvent) -> OfferOutcome<FileState, FileEffect> {
-    let offered = menu(state);
-    if !offered.contains(&event) {
-        let reason = format!("event not in current menu {}; refused", menu_text(offered));
+    let Some((next, domain)) = accepted(state, event) else {
+        let offered = menu(state);
+        let reason = format!("event not in current menu {}; refused", menu_text(&offered));
         return OfferOutcome::Refused {
             cross_cutting: refuse_cross_cutting(
                 "FileProtocol",
@@ -98,12 +104,6 @@ pub fn step_offer(state: FileState, event: FileEvent) -> OfferOutcome<FileState,
             reason,
             next: state,
         };
-    }
-    let next = pure_when_accepted(state, event);
-    let domain = match event {
-        FileEvent::Open => FileEffect::OpenHandle,
-        FileEvent::Read => FileEffect::ReadChunk,
-        FileEvent::Close => FileEffect::CloseHandle,
     };
     OfferOutcome::Accepted {
         next,
@@ -114,7 +114,7 @@ pub fn step_offer(state: FileState, event: FileEvent) -> OfferOutcome<FileState,
             next.label(),
             vec![metric_inc("csp.accept")],
         ),
-        domain: vec![domain],
+        domain,
     }
 }
 

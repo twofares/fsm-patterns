@@ -1,7 +1,7 @@
 //! Virtual clock and timer bag.
 //!
-//! `poll_due` removes due timers and returns them. It does not step a machine.
-//! The caller maps `event_key` to a sealed event and re-enters the normal boundary.
+//! `poll_due` removes due timers and returns them, including the armed event.
+//! It does not step a machine. The caller re-enters the normal boundary with that event.
 //!
 //! `VirtualClock::share` is another handle to the same timeline. Two engagements
 //! may share a clock. Each still owns its own bag.
@@ -52,19 +52,19 @@ impl Default for VirtualClock {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ScheduledTimeout {
+pub struct ScheduledTimeout<E> {
     pub id: String,
     pub due_at_ms: u64,
-    pub event_key: String,
+    pub event: E,
 }
 
 #[derive(Debug)]
-pub struct TimerPort {
+pub struct TimerPort<E> {
     clock: VirtualClock,
-    pending: BTreeMap<String, ScheduledTimeout>,
+    pending: BTreeMap<String, ScheduledTimeout<E>>,
 }
 
-impl TimerPort {
+impl<E: Clone> TimerPort<E> {
     pub fn new(clock: VirtualClock) -> Self {
         Self {
             clock,
@@ -76,18 +76,18 @@ impl TimerPort {
         &self.clock
     }
 
-    pub fn apply_all(&mut self, intents: &[TimerIntent]) {
+    pub fn apply_all(&mut self, intents: &[TimerIntent<E>]) {
         for intent in intents {
             self.apply(intent);
         }
     }
 
-    pub fn apply(&mut self, intent: &TimerIntent) {
+    pub fn apply(&mut self, intent: &TimerIntent<E>) {
         match intent {
             TimerIntent::Arm {
                 id,
                 delay_ms,
-                event_key,
+                event,
             } => {
                 let due_at_ms = self
                     .clock
@@ -99,7 +99,7 @@ impl TimerPort {
                     ScheduledTimeout {
                         id: id.clone(),
                         due_at_ms,
-                        event_key: event_key.clone(),
+                        event: event.clone(),
                     },
                 );
             }
@@ -110,15 +110,15 @@ impl TimerPort {
     }
 
     /// Pending timers in id order. Not a step.
-    pub fn pending(&self) -> Vec<ScheduledTimeout> {
+    pub fn pending(&self) -> Vec<ScheduledTimeout<E>> {
         self.pending.values().cloned().collect()
     }
 
     /// Remove timers with `due_at_ms <= now`. Order is `(due_at_ms, id)`.
     /// Does not call a machine step.
-    pub fn poll_due(&mut self) -> Vec<ScheduledTimeout> {
+    pub fn poll_due(&mut self) -> Vec<ScheduledTimeout<E>> {
         let now = self.clock.now_ms();
-        let mut due: Vec<ScheduledTimeout> = self
+        let mut due: Vec<ScheduledTimeout<E>> = self
             .pending
             .values()
             .filter(|t| t.due_at_ms <= now)
@@ -129,6 +129,13 @@ impl TimerPort {
             self.pending.remove(&timeout.id);
         }
         due
+    }
+
+    /// Put timeouts back after `poll_due` removed them.
+    pub fn put_back(&mut self, timeouts: impl IntoIterator<Item = ScheduledTimeout<E>>) {
+        for timeout in timeouts {
+            self.pending.insert(timeout.id.clone(), timeout);
+        }
     }
 
     pub fn clear(&mut self) {
@@ -147,13 +154,13 @@ mod tests {
         port.apply(&TimerIntent::Arm {
             id: "t1".into(),
             delay_ms: 500,
-            event_key: "Elapsed".into(),
+            event: "Elapsed",
         });
         let pending = port.pending();
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].id, "t1");
         assert_eq!(pending[0].due_at_ms, 1500);
-        assert_eq!(pending[0].event_key, "Elapsed");
+        assert_eq!(pending[0].event, "Elapsed");
     }
 
     #[test]
@@ -163,12 +170,12 @@ mod tests {
         port.apply(&TimerIntent::Arm {
             id: "light.dwell".into(),
             delay_ms: 30_000,
-            event_key: "DwellElapsed".into(),
+            event: "DwellElapsed",
         });
         port.apply(&TimerIntent::Arm {
             id: "light.dwell".into(),
             delay_ms: 5_000,
-            event_key: "DwellElapsed".into(),
+            event: "DwellElapsed",
         });
         let pending = port.pending();
         assert_eq!(pending.len(), 1);
@@ -185,7 +192,7 @@ mod tests {
         port.apply(&TimerIntent::Arm {
             id: "t1".into(),
             delay_ms: 100,
-            event_key: "E".into(),
+            event: "E",
         });
         port.apply(&TimerIntent::Cancel { id: "t1".into() });
         port.apply(&TimerIntent::Cancel { id: "t1".into() });
@@ -200,12 +207,12 @@ mod tests {
             TimerIntent::Arm {
                 id: "soon".into(),
                 delay_ms: 100,
-                event_key: "SoonKey".into(),
+                event: "SoonKey",
             },
             TimerIntent::Arm {
                 id: "later".into(),
                 delay_ms: 1000,
-                event_key: "LaterKey".into(),
+                event: "LaterKey",
             },
         ]);
         let steps = 0;
@@ -215,7 +222,7 @@ mod tests {
         assert_eq!(steps, 0);
         assert_eq!(due.len(), 1);
         assert_eq!(due[0].id, "soon");
-        assert_eq!(due[0].event_key, "SoonKey");
+        assert_eq!(due[0].event, "SoonKey");
         assert_eq!(port.pending().len(), 1);
         assert_eq!(port.pending()[0].id, "later");
         assert!(port.poll_due().is_empty());
@@ -230,17 +237,17 @@ mod tests {
             TimerIntent::Arm {
                 id: "b".into(),
                 delay_ms: 200,
-                event_key: "B".into(),
+                event: "B",
             },
             TimerIntent::Arm {
                 id: "a".into(),
                 delay_ms: 200,
-                event_key: "A".into(),
+                event: "A",
             },
             TimerIntent::Arm {
                 id: "z".into(),
                 delay_ms: 100,
-                event_key: "Z".into(),
+                event: "Z",
             },
         ]);
         clock.advance(200);
@@ -251,13 +258,79 @@ mod tests {
     }
 
     #[test]
+    fn put_back_restores_polled_due_timeouts() {
+        let clock = VirtualClock::new();
+        let mut port = TimerPort::new(clock.share());
+        port.apply_all(&[
+            TimerIntent::Arm {
+                id: "b".into(),
+                delay_ms: 50,
+                event: "B",
+            },
+            TimerIntent::Arm {
+                id: "a".into(),
+                delay_ms: 100,
+                event: "A",
+            },
+            TimerIntent::Arm {
+                id: "later".into(),
+                delay_ms: 1_000,
+                event: "Later",
+            },
+        ]);
+        clock.advance(100);
+        let due = port.poll_due();
+        assert_eq!(
+            due.iter()
+                .map(|t| (t.id.as_str(), t.due_at_ms, t.event))
+                .collect::<Vec<_>>(),
+            vec![("b", 50, "B"), ("a", 100, "A")]
+        );
+        assert_eq!(
+            port.pending()
+                .iter()
+                .map(|t| (t.id.as_str(), t.due_at_ms, t.event))
+                .collect::<Vec<_>>(),
+            vec![("later", 1_000, "Later")]
+        );
+        port.put_back(due.iter().cloned());
+        let pending = port.pending();
+        let mut restored: Vec<_> = pending
+            .iter()
+            .filter(|t| t.id != "later")
+            .cloned()
+            .collect();
+        restored.sort_by(|left, right| {
+            left.due_at_ms
+                .cmp(&right.due_at_ms)
+                .then_with(|| left.id.cmp(&right.id))
+        });
+        assert_eq!(restored, due);
+        assert_eq!(
+            pending
+                .iter()
+                .find(|t| t.id == "later")
+                .map(|t| (t.due_at_ms, t.event)),
+            Some((1_000, "Later"))
+        );
+        assert_eq!(port.poll_due(), due);
+        assert_eq!(
+            port.pending()
+                .iter()
+                .map(|t| (t.id.as_str(), t.due_at_ms, t.event))
+                .collect::<Vec<_>>(),
+            vec![("later", 1_000, "Later")]
+        );
+    }
+
+    #[test]
     fn shared_clock_is_visible_to_the_bag() {
         let clock = VirtualClock::new();
         let mut port = TimerPort::new(clock.share());
         port.apply(&TimerIntent::Arm {
             id: "t".into(),
             delay_ms: 10,
-            event_key: "E".into(),
+            event: "E",
         });
         clock.advance(10);
         assert_eq!(port.poll_due().len(), 1);

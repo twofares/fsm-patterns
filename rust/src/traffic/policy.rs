@@ -49,26 +49,18 @@ impl LightEvent {
     }
 }
 
-pub fn light_event_from_timer_key(event_key: &str) -> Option<LightEvent> {
-    if event_key == LightEvent::DwellElapsed.label() {
-        Some(LightEvent::DwellElapsed)
-    } else {
-        None
-    }
-}
-
 /// Intents the boundary performs, with no cross-cutting variant; arm and cancel are a `TimerIntent` variant, not a third list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LightEffect {
     DriveLamp { color_label: String },
-    Timer(TimerIntent),
+    Timer(TimerIntent<LightEvent>),
 }
 
 impl LightEffect {
     pub fn export_label(&self) -> String {
         match self {
             LightEffect::DriveLamp { color_label } => format!("DriveLamp({color_label})"),
-            LightEffect::Timer(intent) => intent.export_label(),
+            LightEffect::Timer(intent) => intent.export_label(|event| event.label().to_string()),
         }
     }
 }
@@ -88,19 +80,19 @@ fn cancel_dwell() -> LightEffect {
     })
 }
 
-fn arm_dwell(for_state: LightState) -> LightEffect {
-    let ms = dwell_ms_for(for_state).unwrap_or_else(|| panic!("no dwell for {for_state:?}"));
+fn arm_dwell(delay_ms: u64) -> LightEffect {
     LightEffect::Timer(TimerIntent::Arm {
         id: LIGHT_DWELL_ID.to_string(),
-        delay_ms: ms,
-        event_key: LightEvent::DwellElapsed.label().to_string(),
+        delay_ms,
+        event: LightEvent::DwellElapsed,
     })
 }
 
 pub fn domain_enter_dwell_color(color: LightState) -> Vec<LightEffect> {
+    let delay_ms = dwell_ms_for(color).expect("no dwell for color");
     vec![
         cancel_dwell(),
-        arm_dwell(color),
+        arm_dwell(delay_ms),
         LightEffect::DriveLamp {
             color_label: color.label().to_string(),
         },

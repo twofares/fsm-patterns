@@ -1,0 +1,20 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+      - run: cargo clippy --lib -- -D warnings -D clippy::unwrap_used -D clippy::panic
+      - run: cargo test --all-targets --all-features
+      - run: python3 tools/check_policy_boundary.py
+      - run: python3 tools/check_std_only.py

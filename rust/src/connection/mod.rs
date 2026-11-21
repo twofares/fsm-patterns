@@ -9,10 +9,7 @@ use crate::effect::CrossCuttingEnv;
 use crate::hierarchy::{path_from_root, FragmentedStepEffects, HierarchyStep};
 use crate::timer::{TimerPort, VirtualClock};
 
-use policy::{
-    conn_event_from_timer_key, connection_step, enter_effects, parent_of, ConnEvent, ConnState,
-    ConnectionEffect,
-};
+use policy::{connection_step, enter_effects, parent_of, ConnEvent, ConnState, ConnectionEffect};
 
 /// The recorded write delivered on accept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,7 +51,7 @@ impl Default for ConnectionPort {
 pub fn apply_domain_connection(
     domain: &[ConnectionEffect],
     port: &mut ConnectionPort,
-    timers: &mut TimerPort,
+    timers: &mut TimerPort<ConnEvent>,
 ) {
     for effect in domain {
         match effect {
@@ -72,7 +69,7 @@ pub struct Connection {
     pub cross_cutting: CrossCuttingEnv,
     pub port: ConnectionPort,
     pub clock: VirtualClock,
-    pub timers: TimerPort,
+    pub timers: TimerPort<ConnEvent>,
 }
 
 impl Connection {
@@ -120,8 +117,7 @@ impl Connection {
         let due = self.timers.poll_due();
         let mut fired = Vec::new();
         for timeout in due {
-            let event = conn_event_from_timer_key(&timeout.event_key)
-                .unwrap_or_else(|| panic!("unknown timer eventKey={}", timeout.event_key));
+            let event = timeout.event;
             self.handle(event);
             fired.push(event);
         }

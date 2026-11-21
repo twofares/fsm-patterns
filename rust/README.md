@@ -24,6 +24,17 @@ player `engage`, and `export_all_document`. `demo` runs the live vignettes.
 `export` prints the Markdown tables and Mermaid. The committed `export.md` is that
 output. Regenerate it with `cargo run --quiet --bin export > export.md`.
 
+`.github/workflows/ci.yml` runs, on push and pull request: `cargo fmt --check`,
+`cargo clippy --all-targets --all-features -- -D warnings`,
+`cargo clippy --lib -- -D warnings -D clippy::unwrap_used -D clippy::panic`,
+`cargo test --all-targets --all-features`, `python3 tools/check_policy_boundary.py`,
+and `python3 tools/check_std_only.py`. The policy check fails if any
+`src/*/policy.rs` mentions `crate::timer`, `crate::boundary`, `crate::bag`,
+`VirtualClock`, `TimerPort`, `RecordingBag`, `CrossCuttingEnv`, `apply_accepted`,
+`apply_offer`, `apply_refusal`, or `apply_fragments`. `crate::effect` and
+`TimerIntent` stay legal in a pure step. The std-only check fails if `Cargo.toml`
+contains `[dependencies]`, `[dev-dependencies]`, or `[build-dependencies]`.
+
 ## Documentation
 
 | Doc | Role |
@@ -57,17 +68,27 @@ assigns the leaf after `apply_fragments` returns. Hierarchy does not use
 only on `Accepted`. Container guards use `apply_refusal`. An unhandled hierarchy
 step is cross-cutting only.
 
-**Timers are domain arm/cancel intents.** `effect::TimerIntent` sits inside the
+**Timers are domain arm/cancel intents.** `effect::TimerIntent<E>` sits inside the
 domain list (`LightEffect::Timer`, `ConnectionEffect::Timer`, `PlayerEffect::Timer`).
-There is no third outcome list. A pure step does not read a clock. `timer::TimerPort::poll_due`
-removes due timers and returns them. It does not step the machine. The vignette
-maps `event_key` back to an event and re-enters `handle` or `engage`.
+There is no third outcome list. A pure step does not read a clock. `Arm` stores
+`id: String`, `delay_ms: u64`, and `event: E` — the event enum, not a label string.
+`Cancel` stores `id` only. `timer::TimerPort<E>::poll_due` removes due
+`ScheduledTimeout<E>` values and returns them, including `event`. It does not step
+the machine. `fire_due_timeouts` re-enters `handle` or `engage` with `timeout.event`.
+`TimerIntent::export_label` takes a label function. Each vignette passes its event
+`label()` at the table edge (`LightEffect::export_label`, `ConnectionEffect::export_label`,
+`PlayerEffect::export_label`).
 
 **Automatic drain fails hard.** `automatic::drain_automatic` returns
 `Ok(AutomaticDrainResult)` only when no eventless edge remains. `DrainFailure::Bound`
 and `DrainFailure::Cycle` are different errors. The default cap is
-`DEFAULT_MAX_MICROSTEPS` (32). Success has no truncated flag. TrafficLight calls
-this after an external step so Flash goes to Red and re-arms the red dwell.
+`DEFAULT_MAX_MICROSTEPS` (32). Success has no truncated flag. `TrafficLight::handle` returns `Result<LightState, DrainFailure>`. It drains ε
+from the successor before it applies, so Flash goes to Red and re-arms the red
+dwell. `Err` leaves the light unchanged. `TrafficLight::fire_due_timeouts` calls
+`handle` and returns the same `Result`. On `Err`, that timeout and every later
+due timeout go back into the bag. `demo_text` returns that `Result`.
+`src/bin/demo.rs` reports a broken policy with `expect`. Library code does not
+turn `DrainFailure` into a panic.
 
 **In-process and inter-proc share one offer-apply order.** In-process vignettes
 keep a live state field and pass `|next| state = *next` plus a local port.
@@ -82,10 +103,10 @@ timers. `VirtualClock::share` may share a timeline.
 
 | Module | Role |
 |--------|------|
-| `effect` | `StepResult`, `OfferOutcome`, cross-cutting families, `TimerIntent` |
+| `effect` | `StepResult`, `OfferOutcome`, cross-cutting families, `TimerIntent<E>` |
 | `boundary` | `apply_accepted`, `apply_offer`, `apply_refusal`, `apply_fragments` |
-| `hierarchy` | `path_from_root`, `plan_transition`, `dispatch_with_delegation` |
-| `timer` | `VirtualClock`, `TimerPort` |
+| `hierarchy` | `path_from_root`, `plan_transition`, `PlanTransition`, `dispatch_with_delegation` |
+| `timer` | `VirtualClock`, `TimerPort<E>`, `ScheduledTimeout<E>` |
 | `automatic` | `drain_automatic` |
 | `bag` | `RecordingBag` |
 | `traffic` | Total light, dwell, Flash ε |
@@ -123,13 +144,13 @@ Do not add a framework trait that machines must implement to register transition
 
 | Kind | Sample | Pure surface | Boundary | Export |
 |------|--------|--------------|----------|--------|
-| **Flat (total)** | TrafficLight | `traffic::policy::step` → `StepResult` | `apply_accepted` | `product_evaluate_total` |
-| **CSP / partial** | FileProtocol | `file_protocol::policy::step_offer` → `OfferOutcome` | `apply_offer` | `product_evaluate_offer` |
+| **Flat (total)** | TrafficLight | `traffic::policy::step` → `StepResult` | `apply_accepted`; `handle` → `Result<LightState, DrainFailure>` | `product_evaluate_total` |
+| **CSP / partial** | FileProtocol | `file_protocol::policy::step_offer` → `OfferOutcome` | `apply_offer` | `product_evaluate_offer` (`ProductOffer`) |
 | **Partial + inter-proc** | Player | `player::policy::step_offer` → `OfferOutcome` | `PlayerEngagement::engage` + `apply_offer` | Boundary vignette (no product table) |
-| **Hierarchical** | Connection | `connection::policy::connection_step` → `HierarchyStep` | `apply_fragments`, then assign | `product_evaluate_hierarchy` |
+| **Hierarchical** | Connection | `connection::policy::connection_step` → `HierarchyStep` | `apply_fragments`, then assign | `product_evaluate_hierarchy` (`ProductHierarchy`) |
 | **Orthogonal** | DoorSystem | Region `step` + `guard_refusal` | Region: `apply_accepted`; guard: `apply_refusal` | Compose region tables |
-| **Timers** | Light dwell; Online watchdog; player track-end | Domain wraps `TimerIntent` | `TimerPort` on the live machine or the engagement | Timer labels (no clocks) |
-| **Automatic (ε)** | Flash → Red | `traffic::policy::automatic_step` | `drain_automatic` after the external apply | `product_evaluate_automatic` |
+| **Timers** | Light dwell; Online watchdog; player track-end | Domain wraps `TimerIntent<E>` (`event: E`) | `TimerPort<E>` on the live machine or the engagement | Timer labels (no clocks) |
+| **Automatic (ε)** | Flash → Red | `traffic::policy::automatic_step` | Drain the successor before apply; `handle` returns `Result` | `product_evaluate_automatic` |
 
 ### Total vs partial (the main fork)
 
@@ -174,7 +195,7 @@ runs. They still sit on this fork.
 |------|-------------------|-------------------|
 | **Hierarchical** | States form a tree. Leaving a leaf can exit parents; entering can enter parents. Effects are ordered fragments. The pure result is `HierarchyStep` (`Handled` / `Unhandled`). The boundary is `apply_fragments`, then assign. | Unhandled is refuse-like. Connection leaves handle some events and pass others up. |
 | **Orthogonal** | Two machines run at once (Latch ∥ Swing). Each region is total. The container can still guard an illegal combination with `apply_refusal`. | Total regions, plus partial guards. |
-| **Timers** | “Fire this event later.” The pure step lists Arm/Cancel intents. `TimerPort` schedules them. When due, the event re-enters `handle` or `engage`. | Same kind as the host machine. |
+| **Timers** | “Fire this event later.” The pure step lists `TimerIntent::Arm` / `Cancel`. `TimerPort<E>` schedules them. When due, `timeout.event` re-enters `handle` or `engage`. | Same kind as the host machine. |
 | **Automatic (ε)** | After an external event, an intermediate state may finish by itself. `automatic_step` plus `drain_automatic`. Export marks those rows with `ε`. | Same dual-sink shape as the host. |
 
 Pick the outcome shape by kind:
@@ -195,7 +216,7 @@ Terms: [`docs/glossary.md`](docs/glossary.md). Recipes: [`docs/authoring-guide.m
 | Machine-local domain enum of intents, applied in the vignette | Nest cross-cutting in the domain enum; a third outcome field for timers |
 | `accept_transition_cross_cutting` / `refuse_cross_cutting` with machine extras | A hand-rolled accept/refuse list that drops the shared preamble |
 | Export from pure functions, registered in `export_all_document` | Export from a live `Connection::new` (init runs entry); clocks or `poll_due` in an evaluator |
-| `Arm { event_key: Event::label() }` and a pure `match` mapper | `thread::sleep`; clocks in a pure step |
+| `TimerIntent::Arm { id, delay_ms, event }` stores the event enum | `thread::sleep`; clocks in a pure step; a string event key parsed back into an event |
 | `automatic_step` + `drain_automatic` (`Err` on bound or cycle) | A success value that means “truncated”; a public `Completion` event unless it is truly external |
 
 ## Next steps

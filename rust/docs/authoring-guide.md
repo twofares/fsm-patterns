@@ -78,8 +78,11 @@ declined. Teaching contrast:
 3. Timers: the struct owns `clock` and `timers: TimerPort::new(clock.share())`.
    The domain closure is `|domain, lamp| apply_domain_light(domain, lamp, timers)`.
    Assign is `|next| *state = *next`.
-4. After the external apply, `drain_automatic` and `apply_accepted` each
-   microstep. See [timers-and-automatic.md](timers-and-automatic.md).
+4. `TrafficLight::handle` returns `Result<LightState, DrainFailure>`. Drain ε
+   from the external successor with `drain_automatic` before any apply. On
+   `Ok`, `apply_accepted` the external step, then each microstep. `Err` leaves
+   the light unchanged. `fire_due_timeouts` returns the same `Result`. See
+   [timers-and-automatic.md](timers-and-automatic.md).
 5. Export: `product_evaluate_total`, `export_traffic_light`, and a slot in
    `export_all_document`.
 
@@ -176,9 +179,9 @@ timers, and cross-cutting; they may share a `VirtualClock`). Full contrast:
    - `apply_domain` closes over the command bag and `TimerPort`
      (`apply_domain_player`)
    - refuse stores the self-successor, emits cross-cutting, and delivers nothing
-4. Timers: Arm/Cancel go to the engagement’s `TimerPort`. Due work is
-   `poll_due` → `player_event_from_timer_key` → **`engage` on the same
-   instance**.
+4. Timers: Arm/Cancel go to the engagement’s `TimerPort<PlayerEvent>`.
+   `TimerIntent::Arm` stores `event: PlayerEvent::TrackEnded`. Due work is
+   `poll_due` → `timeout.event` → **`engage` on the same instance**.
 5. Tests sit on `policy` (menu and pure step) and on `PlayerEngagement`
    (load, store, deliver, due, two instances).
 6. Export is optional. This vignette has no product table.

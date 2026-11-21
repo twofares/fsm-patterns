@@ -1,24 +1,21 @@
-//! Live traffic light. `handle` assigns, applies cross-cutting, then domain
-//! (cancel / arm / lamp) through `apply_accepted`. After the external step,
-//! it drains ε and applies each microstep the same way.
+//! Live traffic light. `handle` drains ε from the successor before it applies.
+//! `Err(DrainFailure)` leaves the light unchanged.
 
 pub mod policy;
 
-use crate::automatic::{drain_automatic, DEFAULT_MAX_MICROSTEPS};
+use crate::automatic::{drain_automatic, DrainFailure, DEFAULT_MAX_MICROSTEPS};
 use crate::bag::RecordingBag;
 use crate::boundary::apply_accepted;
 use crate::effect::{CrossCuttingEnv, StepResult};
 use crate::timer::{TimerPort, VirtualClock};
 
-use policy::{
-    automatic_step, light_event_from_timer_key, step, LightEffect, LightEvent, LightState,
-};
+use policy::{automatic_step, step, LightEffect, LightEvent, LightState};
 
 /// Performs each domain intent in list order. Does not assign the mode or emit cross-cutting.
 pub fn apply_domain_light(
     domain: &[LightEffect],
     lamp: &mut RecordingBag<String>,
-    timers: &mut TimerPort,
+    timers: &mut TimerPort<LightEvent>,
 ) {
     for effect in domain {
         match effect {
@@ -34,7 +31,7 @@ pub struct TrafficLight {
     pub cross_cutting: CrossCuttingEnv,
     pub lamp: RecordingBag<String>,
     pub clock: VirtualClock,
-    pub timers: TimerPort,
+    pub timers: TimerPort<LightEvent>,
 }
 
 impl TrafficLight {
@@ -50,35 +47,36 @@ impl TrafficLight {
         }
     }
 
-    /// `apply_accepted` assigns, then cross-cutting, then domain.
-    /// This method then drains ε and applies each microstep the same way.
-    pub fn handle(&mut self, event: LightEvent) -> LightState {
+    /// Drains ε from the successor, then applies the external step and each microstep.
+    /// `Err` applies nothing.
+    pub fn handle(&mut self, event: LightEvent) -> Result<LightState, DrainFailure> {
         let result = step(self.state, event);
-        self.apply_step(&result);
         let drained = drain_automatic(
-            self.state,
+            result.next,
             |state| automatic_step(*state),
             |micro| micro.next,
             true,
             DEFAULT_MAX_MICROSTEPS,
-        )
-        .unwrap_or_else(|err| panic!("traffic light automatic drain failed: {err}"));
+        )?;
+        self.apply_step(&result);
         for micro in &drained.microsteps {
             self.apply_step(micro);
         }
-        self.state
+        Ok(self.state)
     }
 
-    pub fn fire_due_timeouts(&mut self) -> Vec<LightEvent> {
-        let due = self.timers.poll_due();
+    pub fn fire_due_timeouts(&mut self) -> Result<Vec<LightEvent>, DrainFailure> {
+        let mut due = self.timers.poll_due().into_iter();
         let mut fired = Vec::new();
-        for timeout in due {
-            let event = light_event_from_timer_key(&timeout.event_key)
-                .unwrap_or_else(|| panic!("unknown timer eventKey={}", timeout.event_key));
-            self.handle(event);
+        while let Some(timeout) = due.next() {
+            let event = timeout.event;
+            if let Err(err) = self.handle(event) {
+                self.timers.put_back(std::iter::once(timeout).chain(due));
+                return Err(err);
+            }
             fired.push(event);
         }
-        fired
+        Ok(fired)
     }
 
     fn apply_step(&mut self, result: &StepResult<LightState, LightEffect>) {
@@ -114,15 +112,15 @@ mod tests {
     fn green_dwell_fire_leaves_yellow_and_emergency_rearms_red() {
         let mut light = TrafficLight::new();
         assert!(light.timers.pending().is_empty(), "no arm on construction");
-        light.handle(LightEvent::Tick);
+        light.handle(LightEvent::Tick).expect("drain");
         assert_eq!(light.state, LightState::Green);
         assert_eq!(light.lamp.items(), &["Green".to_string()]);
         light.clock.advance(DWELL_GREEN_MS);
-        let fired = light.fire_due_timeouts();
+        let fired = light.fire_due_timeouts().expect("drain");
         assert_eq!(fired, vec![LightEvent::DwellElapsed]);
         assert_ne!(light.state, LightState::Green);
         assert_eq!(light.state, LightState::Yellow);
-        light.handle(LightEvent::Emergency);
+        light.handle(LightEvent::Emergency).expect("drain");
         assert_eq!(light.state, LightState::Red);
         let pending = light.timers.pending();
         assert_eq!(pending.len(), 1);

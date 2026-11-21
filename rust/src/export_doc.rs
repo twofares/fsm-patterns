@@ -101,16 +101,26 @@ pub fn product_evaluate_total<S, E, D>(
     }
 }
 
+pub struct ProductOffer<'a, S, E> {
+    pub machine: &'a str,
+    pub states: &'a [S],
+    pub events: &'a [E],
+    pub refusal_note: &'a str,
+}
+
 pub fn product_evaluate_offer<S, E, D>(
-    machine: &str,
-    states: &[S],
-    events: &[E],
+    offer: ProductOffer<'_, S, E>,
     state_label: impl Fn(&S) -> String,
     event_label: impl Fn(&E) -> String,
     step_offer: impl Fn(&S, &E) -> OfferOutcome<S, D>,
     domain_label: impl Fn(&D) -> String,
-    refusal_note: &str,
 ) -> TransitionTable {
+    let ProductOffer {
+        machine,
+        states,
+        events,
+        refusal_note,
+    } = offer;
     let mut rows = Vec::new();
     for state in states {
         for event in events {
@@ -141,16 +151,26 @@ pub fn product_evaluate_offer<S, E, D>(
     }
 }
 
+pub struct ProductHierarchy<'a, S, E> {
+    pub machine: &'a str,
+    pub leaves: &'a [S],
+    pub events: &'a [E],
+    pub refusal_note: &'a str,
+}
+
 pub fn product_evaluate_hierarchy<S, E, D>(
-    machine: &str,
-    leaves: &[S],
-    events: &[E],
+    hierarchy: ProductHierarchy<'_, S, E>,
     state_label: impl Fn(&S) -> String,
     event_label: impl Fn(&E) -> String,
     step: impl Fn(&S, &E) -> HierarchyStep<S, D>,
     domain_label: impl Fn(&D) -> String,
-    refusal_note: &str,
 ) -> TransitionTable {
+    let ProductHierarchy {
+        machine,
+        leaves,
+        events,
+        refusal_note,
+    } = hierarchy;
     let mut rows = Vec::new();
     for leaf in leaves {
         for event in events {
@@ -234,34 +254,38 @@ pub fn evaluate_traffic_light() -> TransitionTable {
 
 pub fn evaluate_file_protocol() -> TransitionTable {
     product_evaluate_offer(
-        "FileProtocol",
-        &[FileState::Closed, FileState::Opened],
-        &[FileEvent::Open, FileEvent::Read, FileEvent::Close],
+        ProductOffer {
+            machine: "FileProtocol",
+            states: &[FileState::Closed, FileState::Opened],
+            events: &[FileEvent::Open, FileEvent::Read, FileEvent::Close],
+            refusal_note: "not in menu",
+        },
         |s| s.label().to_string(),
         |e| e.label().to_string(),
         |s, e| file_step_offer(*s, *e),
         FileEffect::export_label,
-        "not in menu",
     )
 }
 
 pub fn evaluate_connection() -> TransitionTable {
     product_evaluate_hierarchy(
-        "Connection",
-        &[ConnState::Offline, ConnState::Idle, ConnState::Transferring],
-        &[
-            ConnEvent::Connect,
-            ConnEvent::Disconnect,
-            ConnEvent::StartTransfer,
-            ConnEvent::FinishTransfer,
-            ConnEvent::Heartbeat,
-            ConnEvent::WatchdogTimeout,
-        ],
+        ProductHierarchy {
+            machine: "Connection",
+            leaves: &[ConnState::Offline, ConnState::Idle, ConnState::Transferring],
+            events: &[
+                ConnEvent::Connect,
+                ConnEvent::Disconnect,
+                ConnEvent::StartTransfer,
+                ConnEvent::FinishTransfer,
+                ConnEvent::Heartbeat,
+                ConnEvent::WatchdogTimeout,
+            ],
+            refusal_note: "no state in hierarchy accepted event",
+        },
         |s| s.name().to_string(),
         |e| e.label().to_string(),
         |s, e| connection_step(*s, *e),
         ConnectionEffect::export_label,
-        "no state in hierarchy accepted event",
     )
 }
 

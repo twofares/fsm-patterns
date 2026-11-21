@@ -1,5 +1,6 @@
 //! Live demo. Same machines the library ships. Output is computed, not canned.
 
+use crate::automatic::DrainFailure;
 use crate::connection::policy::{ConnEvent, CONNECTION_WATCHDOG_MS};
 use crate::connection::Connection;
 use crate::door::policy::DoorEvent;
@@ -11,7 +12,7 @@ use crate::player::PlayerEngagement;
 use crate::traffic::policy::{LightEvent, LightState, DWELL_GREEN_MS, LIGHT_DWELL_ID};
 use crate::traffic::TrafficLight;
 
-pub fn demo_text() -> String {
+pub fn demo_text() -> Result<String, DrainFailure> {
     let mut out = String::new();
     let mut line = |text: String| {
         out.push_str(&text);
@@ -21,16 +22,16 @@ pub fn demo_text() -> String {
     line("=== fsm-patterns-rust demo ===".into());
 
     let mut light = TrafficLight::new();
-    light.handle(LightEvent::Tick);
+    light.handle(LightEvent::Tick)?;
     light.clock.advance(DWELL_GREEN_MS);
-    let _fired = light.fire_due_timeouts();
+    let _fired = light.fire_due_timeouts()?;
     let after_dwell = light.state;
     line(format!(
         "After the green dwell fires, the light is {}; still Green: {}.",
         after_dwell.label(),
         after_dwell == LightState::Green
     ));
-    light.handle(LightEvent::Emergency);
+    light.handle(LightEvent::Emergency)?;
     let dwell_pending = light
         .timers
         .pending()
@@ -120,7 +121,7 @@ pub fn demo_text() -> String {
         tracked.state().unwrap_or(PlayerState::Idle).label()
     ));
 
-    out
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -129,8 +130,8 @@ mod tests {
 
     #[test]
     fn demo_text_shows_the_live_sample_facts() {
-        let text = demo_text();
-        let again = demo_text();
+        let text = demo_text().expect("broken policy: traffic light automatic drain failed");
+        let again = demo_text().expect("broken policy: traffic light automatic drain failed");
         assert_eq!(text, again);
         assert!(
             text.contains("After the green dwell fires, the light is Yellow; still Green: false.")

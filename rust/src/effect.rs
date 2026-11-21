@@ -241,25 +241,19 @@ impl<S, D> OfferOutcome<S, D> {
 
 /// Delayed-send intent. It lives in a domain list. Pure steps never read a clock.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TimerIntent {
-    Arm {
-        id: String,
-        delay_ms: u64,
-        event_key: String,
-    },
-    Cancel {
-        id: String,
-    },
+pub enum TimerIntent<E> {
+    Arm { id: String, delay_ms: u64, event: E },
+    Cancel { id: String },
 }
 
-impl TimerIntent {
-    pub fn export_label(&self) -> String {
+impl<E> TimerIntent<E> {
+    pub fn export_label(&self, event_label: impl Fn(&E) -> String) -> String {
         match self {
             TimerIntent::Arm {
                 id,
                 delay_ms,
-                event_key,
-            } => format!("Timer.Arm({id},{delay_ms}ms,{event_key})"),
+                event,
+            } => format!("Timer.Arm({id},{delay_ms}ms,{})", event_label(event)),
             TimerIntent::Cancel { id } => format!("Timer.Cancel({id})"),
         }
     }
@@ -433,16 +427,16 @@ mod tests {
             TimerIntent::Arm {
                 id: "light.dwell".into(),
                 delay_ms: 5000,
-                event_key: "DwellElapsed".into(),
+                event: "DwellElapsed",
             }
-            .export_label(),
+            .export_label(|event| (*event).to_string()),
             "Timer.Arm(light.dwell,5000ms,DwellElapsed)"
         );
         assert_eq!(
-            TimerIntent::Cancel {
+            TimerIntent::Cancel::<&str> {
                 id: "light.dwell".into(),
             }
-            .export_label(),
+            .export_label(|event| (*event).to_string()),
             "Timer.Cancel(light.dwell)"
         );
     }

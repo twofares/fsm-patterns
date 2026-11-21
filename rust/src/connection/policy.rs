@@ -9,7 +9,7 @@ use crate::effect::{
     trace_span, TimerIntent,
 };
 use crate::hierarchy::{
-    dispatch_with_delegation, plan_transition, FragmentedStepEffects, HierarchyStep,
+    dispatch_with_delegation, plan_transition, FragmentedStepEffects, HierarchyStep, PlanTransition,
 };
 
 pub const CONNECTION_WATCHDOG_ID: &str = "connection.online.watchdog";
@@ -60,14 +60,6 @@ impl ConnEvent {
     }
 }
 
-pub fn conn_event_from_timer_key(event_key: &str) -> Option<ConnEvent> {
-    if event_key == ConnEvent::WatchdogTimeout.label() {
-        Some(ConnEvent::WatchdogTimeout)
-    } else {
-        None
-    }
-}
-
 pub fn parent_of(state: &ConnState) -> Option<ConnState> {
     match state {
         ConnState::Idle | ConnState::Transferring => Some(ConnState::Online),
@@ -81,7 +73,7 @@ pub enum ConnectionEffect {
     IncHeartbeat,
     OpenSession,
     CloseSession,
-    Timer(TimerIntent),
+    Timer(TimerIntent<ConnEvent>),
 }
 
 impl ConnectionEffect {
@@ -90,7 +82,9 @@ impl ConnectionEffect {
             ConnectionEffect::IncHeartbeat => "IncHeartbeat".to_string(),
             ConnectionEffect::OpenSession => "OpenSession".to_string(),
             ConnectionEffect::CloseSession => "CloseSession".to_string(),
-            ConnectionEffect::Timer(intent) => intent.export_label(),
+            ConnectionEffect::Timer(intent) => {
+                intent.export_label(|event| event.label().to_string())
+            }
         }
     }
 }
@@ -145,7 +139,7 @@ pub fn enter_effects(state: ConnState) -> FragmentedStepEffects<ConnectionEffect
                 ConnectionEffect::Timer(TimerIntent::Arm {
                     id: CONNECTION_WATCHDOG_ID.to_string(),
                     delay_ms: CONNECTION_WATCHDOG_MS,
-                    event_key: ConnEvent::WatchdogTimeout.label().to_string(),
+                    event: ConnEvent::WatchdogTimeout,
                 }),
             ],
         ),
@@ -191,22 +185,24 @@ pub fn dispatch_connection(start: ConnState, event: ConnEvent) -> HandleResult {
 pub fn declared_effects(
     from: ConnState,
     event: ConnEvent,
-    result: &HandleResult,
-) -> FragmentedStepEffects<ConnectionEffect> {
+    result: HandleResult,
+) -> HierarchyStep<ConnState, ConnectionEffect> {
     match result {
         HandleResult::Handled { next, domain } => {
-            if *next != from {
+            let effects = if next != from {
                 plan_transition(
-                    &from,
-                    next,
-                    event.label(),
-                    domain.clone(),
-                    MACHINE,
+                    PlanTransition {
+                        from: &from,
+                        to: &next,
+                        event_label: event.label(),
+                        handler_domain: domain,
+                        machine_name: MACHINE,
+                        transition_extras: Vec::new(),
+                    },
                     |s| s.name().to_string(),
                     parent_of,
                     |s, _| enter_effects(*s),
                     |s, _| exit_effects(*s),
-                    Vec::new(),
                 )
             } else {
                 let metric = if event == ConnEvent::Heartbeat {
@@ -222,22 +218,25 @@ pub fn declared_effects(
                         next.name(),
                         vec![metric],
                     ),
-                    domain.clone(),
+                    domain,
                 )
-            }
+            };
+            HierarchyStep::Handled { next, effects }
         }
-        HandleResult::Unhandled => FragmentedStepEffects::of(
-            refuse_cross_cutting(
-                MACHINE,
-                from.name(),
-                event.label(),
-                "no state in hierarchy accepted event",
-                "connection.refuse",
-                "connection.refuse",
-                event.label(),
+        HandleResult::Unhandled => HierarchyStep::Unhandled {
+            effects: FragmentedStepEffects::of(
+                refuse_cross_cutting(
+                    MACHINE,
+                    from.name(),
+                    event.label(),
+                    "no state in hierarchy accepted event",
+                    "connection.refuse",
+                    "connection.refuse",
+                    event.label(),
+                ),
+                Vec::new(),
             ),
-            Vec::new(),
-        ),
+        },
     }
 }
 
@@ -247,12 +246,7 @@ pub fn connection_step(
     leaf: ConnState,
     event: ConnEvent,
 ) -> HierarchyStep<ConnState, ConnectionEffect> {
-    let result = dispatch_connection(leaf, event);
-    let effects = declared_effects(leaf, event, &result);
-    match result {
-        HandleResult::Handled { next, .. } => HierarchyStep::Handled { next, effects },
-        HandleResult::Unhandled => HierarchyStep::Unhandled { effects },
-    }
+    declared_effects(leaf, event, dispatch_connection(leaf, event))
 }
 
 #[cfg(test)]
