@@ -160,10 +160,12 @@
         <div class="path">src/traffic/ · policy::step + policy::automatic_step · boundary::apply_accepted · automatic::drain_automatic</div>
       </div>
       <p class="blurb">
-        Total flat cycle with dwell timers (Arm/Cancel → DwellElapsed) and emergency Flash exited only by ε (automatic).
+        Total flat cycle Red → Green → Yellow → Red on Tick or DwellElapsed (cancel dwell, arm dwell, drive lamp).
+        Emergency from those colors enters Flash (cancel dwell, drive the Flash lamp, no arm) and includes the light.emergency trace.
+        Tick, DwellElapsed, and Emergency while Flash stay in Flash. Exited only by ε.
       </p>
       <div class="diagram">
-        <svg viewBox="0 0 420 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TrafficLight state diagram">
+        <svg viewBox="0 0 420 324" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TrafficLight state diagram">
           <defs>
             <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
               <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
@@ -212,8 +214,11 @@
           <path d="M180,220 Q100,250 55,145" fill="none" stroke="#c084fc" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow-p)"/>
           <text x="70" y="250" fill="#c084fc" font-size="11" font-family="system-ui,sans-serif" font-weight="600">ε automatic</text>
 
+          <path d="M206,240 C220,278 278,278 248,228" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#arrow)"/>
+          <text x="210" y="308" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Tick, DwellElapsed, Emergency stay in Flash</text>
+
           <!-- timer note -->
-          <text x="210" y="16" text-anchor="middle" fill="#f0a05a" font-size="10" font-family="system-ui,sans-serif">dwell: Arm/Cancel → DwellElapsed re-entry</text>
+          <text x="210" y="16" text-anchor="middle" fill="#f0a05a" font-size="10" font-family="system-ui,sans-serif">dwell color: Cancel, Arm, DriveLamp · Flash enter: Cancel, DriveLamp, no Arm</text>
         </svg>
       </div>
       <div class="legend">
@@ -283,11 +288,12 @@
         <div class="path">src/connection/ · policy::connection_step → HierarchyStep · boundary::apply_fragments · Online watchdog timer</div>
       </div>
       <p class="blurb">
-        Offline leaf + Online superstate with Idle / Transferring. Unhandled events bubble to Online.
-        Online enter Arms watchdog; Online exit Cancels then CloseSession. Heartbeat does not re-arm.
+        Offline leaf + Online superstate with Idle / Transferring. Disconnect and WatchdogTimeout on Online go to Offline from either leaf.
+        Unhandled events bubble to Online. Enter Online is OpenSession then Arm watchdog; exit is Cancel then CloseSession.
+        Heartbeat keeps the current leaf and does not re-arm. Idle ↔ Transferring does not exit Online (watchdog stays).
       </p>
       <div class="diagram">
-        <svg viewBox="0 0 720 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Connection hierarchy state diagram">
+        <svg viewBox="0 0 720 352" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Connection hierarchy state diagram">
           <defs>
             <marker id="a3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
               <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
@@ -308,6 +314,8 @@
           <rect x="220" y="40" width="460" height="220" rx="12" fill="#162030" stroke="#5b9fd4" stroke-width="1.5" stroke-dasharray="6 4"/>
           <text x="240" y="64" fill="#5b9fd4" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Online (superstate)</text>
           <text x="240" y="82" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">enter: OpenSession + Arm(watchdog) · exit: Cancel + CloseSession</text>
+          <text x="240" y="100" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Unhandled on a leaf bubbles to Online</text>
+          <text x="240" y="114" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Idle ↔ Transferring keeps Online (LCA, watchdog stays)</text>
 
           <!-- Idle / Transferring -->
           <rect x="280" y="130" width="110" height="44" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.5"/>
@@ -326,17 +334,18 @@
           <path d="M500,162 H390" fill="none" stroke="#6b7c93" stroke-width="1.5" marker-end="url(#a3)"/>
           <text x="445" y="180" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">FinishTransfer</text>
 
-          <!-- Disconnect / Watchdog from Online to Offline -->
-          <path d="M280,175 Q180,230 100,164" fill="none" stroke="#e85d5d" stroke-width="1.4" marker-end="url(#a3r)"/>
-          <text x="160" y="220" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Disconnect / WatchdogTimeout</text>
+          <!-- Online handles both exits from either leaf -->
+          <path d="M335,174 C335,214 200,200 140,152" fill="none" stroke="#e85d5d" stroke-width="1.4" marker-end="url(#a3r)"/>
+          <path d="M520,174 C520,292 200,292 140,164" fill="none" stroke="#e85d5d" stroke-width="1.4" marker-end="url(#a3r)"/>
+          <text x="240" y="320" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Disconnect / WatchdogTimeout → Offline</text>
+          <text x="240" y="336" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">from Idle and from Transferring (Online handles both)</text>
 
           <!-- Heartbeat self on Online -->
           <path d="M620,80 Q680,100 680,150 Q680,200 600,190" fill="none" stroke="#f0a05a" stroke-width="1.3" marker-end="url(#a3o)"/>
           <text x="640" y="120" fill="#f0a05a" font-size="10" font-family="system-ui,sans-serif">Heartbeat</text>
           <text x="635" y="134" fill="#8b9bb4" font-size="9" font-family="system-ui,sans-serif">(same leaf, no re-arm)</text>
 
-          <!-- bubble note -->
-          <text x="450" y="240" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Unhandled on leaf bubbles → Online · Idle↔Transferring keeps Online (LCA, watchdog stays)</text>
+
         </svg>
       </div>
       <div class="legend">
@@ -356,19 +365,18 @@
       </div>
       <p class="blurb">
         Two independent regions (Latch, Swing) share one CrossCuttingEnv and one actuator bag.
-        Container guards refuse illegal combinations (open while locked) with cross-cutting only.
       </p>
       <div class="diagram">
-        <svg viewBox="0 0 720 260" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DoorSystem orthogonal regions">
+        <svg viewBox="0 0 720 348" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DoorSystem orthogonal regions">
           <defs>
             <marker id="a4" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
               <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
             </marker>
           </defs>
           <!-- Door container -->
-          <rect x="20" y="20" width="680" height="220" rx="12" fill="#162030" stroke="#2d3a4d" stroke-width="1.5"/>
+          <rect x="20" y="20" width="680" height="308" rx="12" fill="#162030" stroke="#2d3a4d" stroke-width="1.5"/>
           <text x="36" y="44" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="650">DoorSystem container</text>
-          <text x="36" y="62" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">shared CrossCuttingEnv + actuator bag · guard refuse → apply_refusal (no domain)</text>
+          <text x="36" y="62" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">shared CrossCuttingEnv + actuator bag · both guards → apply_refusal (no domain, no actuator)</text>
 
           <!-- Latch region -->
           <rect x="48" y="80" width="300" height="140" rx="10" fill="#1a2332" stroke="#5b9fd4" stroke-width="1.4"/>
@@ -396,11 +404,17 @@
 
           <!-- concurrent mark -->
           <text x="360" y="155" text-anchor="middle" fill="#c084fc" font-size="18" font-family="system-ui,sans-serif" font-weight="700">∥</text>
+
+          <text x="48" y="252" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Container guards · cross-cutting only, no actuator</text>
+          <text x="48" y="272" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Open while Locked: "cannot open while locked" · DoorEvent::label is Open; region step is OpenDoor</text>
+          <text x="48" y="292" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Lock while swing is Open: "cannot lock while door is open" · DoorEvent::label is Lock; region step is Lock</text>
+          <text x="48" y="312" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Region arrows stay Unlock, Lock, OpenDoor, CloseDoor. DoorEvent::label returns Unlock, Lock, Open, Close.</text>
         </svg>
       </div>
       <div class="legend">
         <span class="l-state">Region states</span>
         <span class="l-edge">Region transitions</span>
+        <span class="l-refuse">Container guard (no actuator)</span>
         <span class="l-auto">∥ concurrent</span>
       </div>
     </article>
@@ -510,11 +524,11 @@
       </div>
       <p class="blurb">
         Ingress and the router synchronize on RouteLeft and RouteRight. Hiding those names makes them run by themselves.
-        The caller cannot offer them and cannot stay pending by declining them. Both visible continuations stay in the result.
+        The caller cannot stay pending by declining them. Both visible continuations stay in the result.
         Use hiding when the environment must not see or block the wiring, and internal events when it must not choose the branch.
       </p>
       <div class="diagram">
-        <svg viewBox="0 0 720 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dispatch hiding and internal choice diagram">
+        <svg viewBox="0 0 720 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dispatch hiding and internal choice diagram">
           <defs>
             <marker id="a6" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
               <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
@@ -542,8 +556,9 @@
           <path d="M190,88 Q120,100 100,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
           <path d="M230,88 Q270,100 250,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
           <text x="150" y="118" text-anchor="middle" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">RouteLeft · hidden</text>
-          <text x="300" y="118" text-anchor="middle" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">RouteRight</text>
-          <text x="32" y="190" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">AckLeft / AckRight return to Idle · visible, shared with the router</text>
+          <text x="308" y="112" text-anchor="middle" fill="#c084fc" font-size="9" font-family="system-ui,sans-serif">RouteRight · hidden</text>
+          <text x="32" y="180" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Submit is ingress-only · performs AcceptJob</text>
+          <text x="32" y="196" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">AckLeft / AckRight return to Idle · visible, shared with the router</text>
 
           <rect x="372" y="12" width="332" height="196" rx="10" fill="#1a2332" stroke="#e8c547" stroke-width="1.4"/>
           <text x="388" y="34" fill="#e8c547" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Router · no Submit in its alphabet</text>
@@ -556,38 +571,43 @@
           <path d="M500,84 Q450,100 450,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
           <path d="M548,84 Q600,100 590,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
           <text x="538" y="112" text-anchor="middle" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">hidden sync</text>
-          <text x="388" y="190" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Unhidden, RouteLeft would select SentLeft only</text>
+          <text x="388" y="182" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Unhidden RouteLeft from Pending ∥ Idle advances both</text>
+          <text x="388" y="196" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">→ WaitLeft ∥ SentLeft; MarkLeft then DispatchLeft</text>
 
           <text x="360" y="232" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="650">External view · hiding is where the network becomes nondeterministic</text>
 
-          <rect x="16" y="248" width="150" height="92" rx="8" fill="#1a2332" stroke="#8b9bb4" stroke-width="1.2"/>
-          <text x="28" y="272" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Before Submit</text>
-          <text x="28" y="294" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="650">menu [Submit]</text>
-          <text x="28" y="316" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">RouteLeft ✗ not a transition</text>
+          <rect x="16" y="246" width="158" height="128" rx="8" fill="#1a2332" stroke="#8b9bb4" stroke-width="1.2"/>
+          <text x="26" y="266" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Before Submit</text>
+          <text x="26" y="284" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Idle ∥ Idle · [Submit]</text>
+          <text x="26" y="306" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">RouteLeft ✗  RouteRight ✗</text>
+          <text x="26" y="324" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">cannot select a branch</text>
 
-          <path d="M166,294 H214" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a6)"/>
-          <text x="190" y="286" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Submit</text>
+          <path d="M174,292 H230" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a6)"/>
+          <text x="202" y="284" text-anchor="middle" fill="#8b9bb4" font-size="9" font-family="system-ui,sans-serif">Submit</text>
+          <text x="202" y="310" text-anchor="middle" fill="#3ecf8e" font-size="9" font-family="system-ui,sans-serif">AcceptJob</text>
 
-          <rect x="214" y="248" width="176" height="92" rx="8" fill="#2a1f3a" stroke="#c084fc" stroke-width="1.2"/>
-          <text x="226" y="272" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">Concealed step · no offer</text>
-          <text x="226" y="294" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Pending is not kept</text>
-          <text x="226" y="312" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Both hidden syncs run as data</text>
-          <text x="226" y="328" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Caller cannot block them</text>
+          <rect x="230" y="246" width="188" height="128" rx="8" fill="#2a1f3a" stroke="#c084fc" stroke-width="1.2"/>
+          <text x="240" y="266" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">Concealed step · no offer</text>
+          <text x="240" y="286" fill="#e7ecf3" font-size="10" font-family="system-ui,sans-serif">Pending ∥ Idle menu is empty</text>
+          <text x="240" y="304" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Pending is not kept</text>
+          <text x="240" y="322" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Alternatives returned as data</text>
+          <text x="240" y="340" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">not both domain lists at once</text>
+          <text x="240" y="358" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Caller cannot block them</text>
 
-          <path d="M390,278 H430" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a6p)"/>
-          <path d="M390,310 H430" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a6p)"/>
+          <path d="M418,276 H448" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a6p)"/>
+          <path d="M418,344 H448" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a6p)"/>
 
-          <rect x="430" y="248" width="274" height="44" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
-          <text x="442" y="268" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">[AckLeft]</text>
-          <text x="442" y="284" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">MarkLeft, DispatchLeft, ConfirmLeft, ClearLeft</text>
+          <rect x="448" y="246" width="256" height="60" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
+          <text x="460" y="266" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">[AckLeft] · taking it performs</text>
+          <text x="460" y="284" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">MarkLeft, DispatchLeft,</text>
+          <text x="460" y="298" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">ConfirmLeft, ClearLeft</text>
 
-          <rect x="430" y="300" width="274" height="44" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
-          <text x="442" y="320" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">[AckRight]</text>
-          <text x="442" y="336" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">MarkRight, DispatchRight, ConfirmRight, ClearRight</text>
+          <rect x="448" y="314" width="256" height="60" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
+          <text x="460" y="334" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">[AckRight] · taking it performs</text>
+          <text x="460" y="352" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">MarkRight, DispatchRight,</text>
+          <text x="460" y="366" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">ConfirmRight, ClearRight</text>
 
-          <text x="16" y="372" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif">After Submit the external menu is the post-step menu. The concealed names are absent from that step's external trace.</text>
-          <text x="16" y="392" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif">Offering RouteLeft does not select a branch. Taking AckLeft performs only the left continuation's domain.</text>
-          <text x="16" y="414" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif">Do not flip a coin and drop the other continuation.</text>
+          <text x="16" y="400" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif">Taking AckLeft performs only the left continuation. Do not flip a coin and drop the other continuation.</text>
         </svg>
       </div>
       <div class="legend">
