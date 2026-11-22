@@ -232,7 +232,8 @@ fn sender_offer(
         (SenderState::Holding, HandoffEvent::Transfer) => {
             Some((SenderState::Idle, vec![HandoffEffect::Send]))
         }
-        _ => None,
+        (SenderState::Idle, HandoffEvent::Transfer | HandoffEvent::Drain) => None,
+        (SenderState::Holding, HandoffEvent::Load | HandoffEvent::Drain) => None,
     }
 }
 
@@ -247,7 +248,8 @@ fn receiver_offer(
         (ReceiverState::Full, HandoffEvent::Drain) => {
             Some((ReceiverState::Empty, vec![HandoffEffect::Store]))
         }
-        _ => None,
+        (ReceiverState::Empty, HandoffEvent::Load | HandoffEvent::Drain) => None,
+        (ReceiverState::Full, HandoffEvent::Load | HandoffEvent::Transfer) => None,
     }
 }
 

@@ -124,7 +124,36 @@ pub fn on_event(node: ConnState, event: ConnEvent, current_leaf: ConnState) -> H
             next: ConnState::Idle,
             domain: Vec::new(),
         },
-        _ => HandleResult::Unhandled,
+        (
+            ConnState::Offline,
+            ConnEvent::Disconnect
+            | ConnEvent::StartTransfer
+            | ConnEvent::FinishTransfer
+            | ConnEvent::Heartbeat
+            | ConnEvent::WatchdogTimeout,
+        ) => HandleResult::Unhandled,
+        (
+            ConnState::Online,
+            ConnEvent::Connect | ConnEvent::StartTransfer | ConnEvent::FinishTransfer,
+        ) => HandleResult::Unhandled,
+        // bubbles to Online
+        (
+            ConnState::Idle,
+            ConnEvent::Connect
+            | ConnEvent::Disconnect
+            | ConnEvent::FinishTransfer
+            | ConnEvent::Heartbeat
+            | ConnEvent::WatchdogTimeout,
+        ) => HandleResult::Unhandled,
+        // bubbles to Online
+        (
+            ConnState::Transferring,
+            ConnEvent::Connect
+            | ConnEvent::Disconnect
+            | ConnEvent::StartTransfer
+            | ConnEvent::Heartbeat
+            | ConnEvent::WatchdogTimeout,
+        ) => HandleResult::Unhandled,
     }
 }
 
@@ -145,8 +174,8 @@ pub fn enter_effects(state: ConnState) -> FragmentedStepEffects<ConnectionEffect
                 }),
             ],
         ),
-        other => {
-            FragmentedStepEffects::of(vec![audit_entry(MACHINE, other.name(), None)], Vec::new())
+        ConnState::Offline | ConnState::Idle | ConnState::Transferring => {
+            FragmentedStepEffects::of(vec![audit_entry(MACHINE, state.name(), None)], Vec::new())
         }
     }
 }
@@ -166,8 +195,8 @@ pub fn exit_effects(state: ConnState) -> FragmentedStepEffects<ConnectionEffect>
                 ConnectionEffect::CloseSession,
             ],
         ),
-        other => {
-            FragmentedStepEffects::of(vec![audit_exit(MACHINE, other.name(), None)], Vec::new())
+        ConnState::Offline | ConnState::Idle | ConnState::Transferring => {
+            FragmentedStepEffects::of(vec![audit_exit(MACHINE, state.name(), None)], Vec::new())
         }
     }
 }

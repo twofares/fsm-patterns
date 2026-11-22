@@ -71,7 +71,8 @@ fn accepted(state: FileState, event: FileEvent) -> Option<(FileState, Vec<FileEf
         (FileState::Opened, FileEvent::Close) => {
             Some((FileState::Closed, vec![FileEffect::CloseHandle]))
         }
-        _ => None,
+        (FileState::Closed, FileEvent::Read | FileEvent::Close) => None,
+        (FileState::Opened, FileEvent::Open) => None,
     }
 }
 
