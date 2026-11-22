@@ -418,7 +418,7 @@
         Load and Drain advance one side. Use this when agreement has to come from the two menus, not from a single protocol, a state tree, or an outside guard.
       </p>
       <div class="diagram">
-        <svg viewBox="0 0 720 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Handoff alphabetised parallel diagram">
+        <svg viewBox="0 0 720 408" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Handoff alphabetised parallel diagram">
           <defs>
             <marker id="a5" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
               <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
@@ -459,30 +459,38 @@
           <text x="390" y="148" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Transfer while Full: receiver does not offer it</text>
           <text x="390" y="164" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">domain on Drain: Store · on Transfer: Receive</text>
 
-          <text x="360" y="206" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Joint offer from the initial pair</text>
+          <text x="360" y="206" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Joint offers</text>
           <text x="360" y="222" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Accepted domain is sender intents, then receiver intents. Refusal has no domain field.</text>
 
-          <rect x="16" y="238" width="220" height="136" rx="8" fill="#1a2332" stroke="#e85d5d" stroke-width="1.2"/>
-          <text x="28" y="258" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Shared refuse</text>
-          <text x="28" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Idle ∥ Empty</text>
-          <text x="28" y="296" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif">Transfer ✗</text>
-          <text x="28" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Neither participant changes.</text>
-          <text x="28" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">No domain I/O.</text>
-          <text x="28" y="354" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Receiver would have accepted.</text>
+          <rect x="16" y="238" width="163" height="152" rx="8" fill="#1a2332" stroke="#e85d5d" stroke-width="1.2"/>
+          <text x="26" y="258" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Shared refuse</text>
+          <text x="26" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Idle ∥ Empty</text>
+          <text x="26" y="296" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif">Transfer ✗</text>
+          <text x="26" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Neither side moves.</text>
+          <text x="26" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">No domain I/O.</text>
+          <text x="26" y="354" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Receiver offers it.</text>
 
-          <rect x="250" y="238" width="220" height="136" rx="8" fill="#1a2332" stroke="#6b7c93" stroke-width="1.2"/>
-          <text x="262" y="258" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Private event</text>
-          <text x="262" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Idle ∥ Empty</text>
-          <text x="262" y="296" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Load → Holding ∥ Empty</text>
-          <text x="262" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Only the sender advances.</text>
-          <text x="262" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Domain: Stage</text>
+          <rect x="191" y="238" width="163" height="152" rx="8" fill="#1a2332" stroke="#6b7c93" stroke-width="1.2"/>
+          <text x="201" y="258" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Private Load</text>
+          <text x="201" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Idle ∥ Empty</text>
+          <text x="201" y="296" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">→ Holding ∥ Empty</text>
+          <text x="201" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Only the sender moves.</text>
+          <text x="201" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Domain: Stage</text>
 
-          <rect x="484" y="238" width="220" height="136" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
-          <text x="496" y="258" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Shared accept</text>
-          <text x="496" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Holding ∥ Empty</text>
-          <text x="496" y="296" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif">Transfer → Idle ∥ Full</text>
-          <text x="496" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Both participants advance.</text>
-          <text x="496" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Domain: Send, then Receive</text>
+          <rect x="366" y="238" width="163" height="152" rx="8" fill="#1a2332" stroke="#6b7c93" stroke-width="1.2"/>
+          <text x="376" y="258" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Private Drain</text>
+          <text x="376" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Idle ∥ Full</text>
+          <text x="376" y="296" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">→ Idle ∥ Empty</text>
+          <text x="376" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Only the receiver moves.</text>
+          <text x="376" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Domain: Store</text>
+          <text x="376" y="354" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Drain while Empty refuses.</text>
+
+          <rect x="541" y="238" width="163" height="152" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
+          <text x="551" y="258" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Shared accept</text>
+          <text x="551" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Holding ∥ Empty</text>
+          <text x="551" y="296" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif">→ Idle ∥ Full</text>
+          <text x="551" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Both sides move.</text>
+          <text x="551" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Domain: Send, Receive</text>
         </svg>
       </div>
       <div class="legend">
