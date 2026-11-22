@@ -5,10 +5,14 @@
 use crate::automatic::DrainFailure;
 use crate::connection::policy::{ConnEvent, CONNECTION_WATCHDOG_MS};
 use crate::connection::Connection;
+use crate::dispatch::policy::DispatchEvent;
+use crate::dispatch::{Dispatch, DispatchOp};
 use crate::door::policy::{DoorEvent, LatchEvent, SwingEvent};
 use crate::door::{DoorActuator, DoorSystem};
 use crate::file_protocol::policy::FileEvent;
 use crate::file_protocol::{FileOp, FileProtocol};
+use crate::handoff::policy::HandoffEvent;
+use crate::handoff::{Handoff, HandoffOp};
 use crate::player::policy::{PlayerEvent, PlayerState, TRACK_DURATION_MS};
 use crate::player::PlayerEngagement;
 use crate::traffic::policy::{LightEvent, LightState, DWELL_GREEN_MS, LIGHT_DWELL_ID};
@@ -123,7 +127,72 @@ pub fn demo_text() -> Result<String, DrainFailure> {
         tracked.state().unwrap_or(PlayerState::Idle).label()
     ));
 
+    let mut handoff = Handoff::new();
+    let shared_refused = handoff.offer(HandoffEvent::Transfer);
+    line(format!(
+        "Shared Transfer while the sender is idle accepted={shared_refused} and records {} handoff operations.",
+        handoff.ops.len()
+    ));
+    handoff.offer(HandoffEvent::Load);
+    let private_ops: Vec<&str> = handoff
+        .ops
+        .items()
+        .iter()
+        .map(|op: &HandoffOp| op.label())
+        .collect();
+    line(format!(
+        "Private Load advances only the sender to {} with receiver {} and records {}.",
+        handoff.sender.label(),
+        handoff.receiver.label(),
+        private_ops.join(",")
+    ));
+    handoff.ops.clear();
+    handoff.offer(HandoffEvent::Transfer);
+    let shared_ops: Vec<&str> = handoff
+        .ops
+        .items()
+        .iter()
+        .map(|op: &HandoffOp| op.label())
+        .collect();
+    line(format!(
+        "Shared Transfer is accepted by both participants; sender={} receiver={} and records {}.",
+        handoff.sender.label(),
+        handoff.receiver.label(),
+        shared_ops.join(",")
+    ));
+
+    let mut dispatch = Dispatch::new();
+    let concealed = dispatch.offer(DispatchEvent::RouteLeft);
+    line(format!(
+        "Dispatch RouteLeft accepted={concealed} and records {} dispatch operations.",
+        dispatch.ops.len()
+    ));
+    let menu_before = menu_list(&dispatch.external_menus());
+    dispatch.offer(DispatchEvent::Submit);
+    let menu_after = menu_list(&dispatch.external_menus());
+    let submit_ops: Vec<&str> = dispatch
+        .ops
+        .items()
+        .iter()
+        .map(|op: &DispatchOp| op.label())
+        .collect();
+    line(format!(
+        "After Submit, concealed routing changes the external menu from {menu_before} to {menu_after} and records {}.",
+        submit_ops.join(",")
+    ));
+
     Ok(out)
+}
+
+fn menu_list(menus: &[Vec<DispatchEvent>]) -> String {
+    menus
+        .iter()
+        .map(|menu| {
+            let labels: Vec<&str> = menu.iter().map(|event| event.label()).collect();
+            format!("[{}]", labels.join(", "))
+        })
+        .collect::<Vec<_>>()
+        .join(" and ")
 }
 
 #[cfg(test)]
@@ -149,5 +218,20 @@ mod tests {
         );
         assert!(text
             .contains("After one of two playing sessions pauses, A is Paused and B is Playing."));
+        assert!(text.contains(
+            "Shared Transfer while the sender is idle accepted=false and records 0 handoff operations."
+        ));
+        assert!(text.contains(
+            "Private Load advances only the sender to Holding with receiver Empty and records Stage."
+        ));
+        assert!(text.contains(
+            "Shared Transfer is accepted by both participants; sender=Idle receiver=Full and records Send,Receive."
+        ));
+        assert!(
+            text.contains("Dispatch RouteLeft accepted=false and records 0 dispatch operations.")
+        );
+        assert!(text.contains(
+            "After Submit, concealed routing changes the external menu from [Submit] to [AckLeft] and [AckRight] and records AcceptJob."
+        ));
     }
 }

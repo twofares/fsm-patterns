@@ -127,6 +127,8 @@
     .l-timer::before { background: var(--orange); }
     .l-auto::before { background: var(--flash); }
     .l-refuse::before { background: var(--red); }
+    .l-shared::before { background: var(--green); }
+    .l-hidden::before { background: var(--flash); }
     footer {
       max-width: 1100px;
       margin: 1.75rem auto 0;
@@ -144,8 +146,8 @@
   <header>
     <h1>Didactic machine examples</h1>
     <p>
-      Structural view of the four in-process machines in this Rust pure-step dual-sink port.
-      Labels match the state and event enums; timers and automatic (ε) edges are called out where they appear.
+      Structural view of the in-process machines in this Rust pure-step dual-sink port.
+      Labels match the state and event enums. Timers, automatic (ε) edges, alphabetised parallel, and hiding are called out where they appear.
     </p>
   </header>
 
@@ -400,6 +402,192 @@
         <span class="l-state">Region states</span>
         <span class="l-edge">Region transitions</span>
         <span class="l-auto">∥ concurrent</span>
+      </div>
+    </article>
+
+    <!-- Handoff parallel -->
+    <article class="span-2">
+      <div>
+        <span class="badge">Parallel · alphabetised rendezvous</span>
+        <h2>Handoff</h2>
+        <div class="path">src/handoff/ · policy::handoff_step → HandoffStep · assign only participants that took the event</div>
+      </div>
+      <p class="blurb">
+        Sender alphabet is Load and Transfer. Receiver alphabet is Transfer and Drain.
+        Transfer is shared, so both must offer it or neither moves and no domain I/O runs.
+        Load and Drain advance one side. Use this when agreement has to come from the two menus, not from a single protocol, a state tree, or an outside guard.
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 720 390" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Handoff alphabetised parallel diagram">
+          <defs>
+            <marker id="a5" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
+            </marker>
+            <marker id="a5g" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#3ecf8e"/>
+            </marker>
+            <marker id="a5r" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#e85d5d"/>
+            </marker>
+          </defs>
+
+          <rect x="16" y="12" width="330" height="168" rx="10" fill="#1a2332" stroke="#5b9fd4" stroke-width="1.4"/>
+          <text x="32" y="34" fill="#5b9fd4" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Sender · {Load, Transfer}</text>
+          <rect x="40" y="58" width="88" height="40" rx="8" fill="#243044" stroke="#8b9bb4" stroke-width="1.4"/>
+          <text x="84" y="83" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Idle</text>
+          <rect x="210" y="58" width="104" height="40" rx="8" fill="#243044" stroke="#5b9fd4" stroke-width="1.4"/>
+          <text x="262" y="83" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Holding</text>
+          <path d="M128,70 H210" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a5)"/>
+          <text x="169" y="62" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Load · private</text>
+          <path d="M210,90 H128" fill="none" stroke="#3ecf8e" stroke-width="1.5" marker-end="url(#a5g)"/>
+          <text x="169" y="108" text-anchor="middle" fill="#3ecf8e" font-size="10" font-family="system-ui,sans-serif">Transfer · shared</text>
+          <text x="32" y="148" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Transfer while Idle: sender does not offer it</text>
+          <text x="32" y="164" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">domain on Load: Stage</text>
+
+          <text x="360" y="100" text-anchor="middle" fill="#c084fc" font-size="18" font-family="system-ui,sans-serif" font-weight="700">∥</text>
+
+          <rect x="374" y="12" width="330" height="168" rx="10" fill="#1a2332" stroke="#e8c547" stroke-width="1.4"/>
+          <text x="390" y="34" fill="#e8c547" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Receiver · {Transfer, Drain}</text>
+          <rect x="398" y="58" width="88" height="40" rx="8" fill="#243044" stroke="#8b9bb4" stroke-width="1.4"/>
+          <text x="442" y="83" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Empty</text>
+          <rect x="568" y="58" width="104" height="40" rx="8" fill="#243044" stroke="#e8c547" stroke-width="1.4"/>
+          <text x="620" y="83" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Full</text>
+          <path d="M486,70 H568" fill="none" stroke="#3ecf8e" stroke-width="1.5" marker-end="url(#a5g)"/>
+          <text x="527" y="62" text-anchor="middle" fill="#3ecf8e" font-size="10" font-family="system-ui,sans-serif">Transfer · shared</text>
+          <path d="M568,90 H486" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a5)"/>
+          <text x="527" y="108" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Drain · private</text>
+          <text x="390" y="148" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Transfer while Full: receiver does not offer it</text>
+          <text x="390" y="164" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">domain on Drain: Store · on Transfer: Receive</text>
+
+          <text x="360" y="206" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Joint offer from the initial pair</text>
+          <text x="360" y="222" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Accepted domain is sender intents, then receiver intents. Refusal has no domain field.</text>
+
+          <rect x="16" y="238" width="220" height="136" rx="8" fill="#1a2332" stroke="#e85d5d" stroke-width="1.2"/>
+          <text x="28" y="258" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Shared refuse</text>
+          <text x="28" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Idle ∥ Empty</text>
+          <text x="28" y="296" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif">Transfer ✗</text>
+          <text x="28" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Neither participant changes.</text>
+          <text x="28" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">No domain I/O.</text>
+          <text x="28" y="354" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Receiver would have accepted.</text>
+
+          <rect x="250" y="238" width="220" height="136" rx="8" fill="#1a2332" stroke="#6b7c93" stroke-width="1.2"/>
+          <text x="262" y="258" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Private event</text>
+          <text x="262" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Idle ∥ Empty</text>
+          <text x="262" y="296" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Load → Holding ∥ Empty</text>
+          <text x="262" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Only the sender advances.</text>
+          <text x="262" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Domain: Stage</text>
+
+          <rect x="484" y="238" width="220" height="136" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
+          <text x="496" y="258" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Shared accept</text>
+          <text x="496" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Holding ∥ Empty</text>
+          <text x="496" y="296" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif">Transfer → Idle ∥ Full</text>
+          <text x="496" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Both participants advance.</text>
+          <text x="496" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Domain: Send, then Receive</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span class="l-state">Participant state</span>
+        <span class="l-edge">Private to one alphabet</span>
+        <span class="l-shared">Shared rendezvous</span>
+        <span class="l-refuse">Derived refusal</span>
+      </div>
+    </article>
+
+    <!-- Dispatch hiding and internal events -->
+    <article class="span-2">
+      <div>
+        <span class="badge">Hiding · internal events</span>
+        <h2>Dispatch</h2>
+        <div class="path">src/dispatch/ · policy::external_step → DispatchStep · concealed RouteLeft / RouteRight</div>
+      </div>
+      <p class="blurb">
+        Ingress and the router synchronize on RouteLeft and RouteRight. Hiding those names makes them run by themselves.
+        The caller cannot offer them and cannot stay pending by declining them. Both visible continuations stay in the result.
+        Use hiding when the environment must not see or block the wiring, and internal events when it must not choose the branch.
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 720 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dispatch hiding and internal choice diagram">
+          <defs>
+            <marker id="a6" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
+            </marker>
+            <marker id="a6p" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#c084fc"/>
+            </marker>
+            <marker id="a6r" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#e85d5d"/>
+            </marker>
+          </defs>
+
+          <rect x="16" y="12" width="340" height="196" rx="10" fill="#1a2332" stroke="#5b9fd4" stroke-width="1.4"/>
+          <text x="32" y="34" fill="#5b9fd4" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Ingress · offers Submit and the acks</text>
+          <rect x="36" y="52" width="72" height="36" rx="8" fill="#243044" stroke="#8b9bb4" stroke-width="1.3"/>
+          <text x="72" y="75" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">Idle</text>
+          <rect x="168" y="52" width="88" height="36" rx="8" fill="#243044" stroke="#e8c547" stroke-width="1.3"/>
+          <text x="212" y="75" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">Pending</text>
+          <path d="M108,70 H168" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a6)"/>
+          <text x="138" y="62" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Submit</text>
+          <rect x="36" y="128" width="88" height="36" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.3"/>
+          <text x="80" y="151" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">WaitLeft</text>
+          <rect x="196" y="128" width="96" height="36" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.3"/>
+          <text x="244" y="151" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">WaitRight</text>
+          <path d="M190,88 Q120,100 100,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
+          <path d="M230,88 Q270,100 250,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
+          <text x="150" y="118" text-anchor="middle" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">RouteLeft · hidden</text>
+          <text x="300" y="118" text-anchor="middle" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">RouteRight</text>
+          <text x="32" y="190" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">AckLeft / AckRight return to Idle · visible, shared with the router</text>
+
+          <rect x="372" y="12" width="332" height="196" rx="10" fill="#1a2332" stroke="#e8c547" stroke-width="1.4"/>
+          <text x="388" y="34" fill="#e8c547" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Router · no Submit in its alphabet</text>
+          <rect x="480" y="48" width="88" height="36" rx="8" fill="#243044" stroke="#8b9bb4" stroke-width="1.3"/>
+          <text x="524" y="71" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">Idle</text>
+          <rect x="392" y="128" width="96" height="36" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.3"/>
+          <text x="440" y="151" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">SentLeft</text>
+          <rect x="548" y="128" width="104" height="36" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.3"/>
+          <text x="600" y="151" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">SentRight</text>
+          <path d="M500,84 Q450,100 450,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
+          <path d="M548,84 Q600,100 590,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
+          <text x="538" y="112" text-anchor="middle" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">hidden sync</text>
+          <text x="388" y="190" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Unhidden, RouteLeft would select SentLeft only</text>
+
+          <text x="360" y="232" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="650">External view · hiding is where the network becomes nondeterministic</text>
+
+          <rect x="16" y="248" width="150" height="92" rx="8" fill="#1a2332" stroke="#8b9bb4" stroke-width="1.2"/>
+          <text x="28" y="272" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Before Submit</text>
+          <text x="28" y="294" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="650">menu [Submit]</text>
+          <text x="28" y="316" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">RouteLeft ✗ not a transition</text>
+
+          <path d="M166,294 H214" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a6)"/>
+          <text x="190" y="286" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Submit</text>
+
+          <rect x="214" y="248" width="176" height="92" rx="8" fill="#2a1f3a" stroke="#c084fc" stroke-width="1.2"/>
+          <text x="226" y="272" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">Concealed step · no offer</text>
+          <text x="226" y="294" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Pending is not kept</text>
+          <text x="226" y="312" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Both hidden syncs run as data</text>
+          <text x="226" y="328" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Caller cannot block them</text>
+
+          <path d="M390,278 H430" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a6p)"/>
+          <path d="M390,310 H430" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a6p)"/>
+
+          <rect x="430" y="248" width="274" height="44" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
+          <text x="442" y="268" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">[AckLeft]</text>
+          <text x="442" y="284" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">MarkLeft, DispatchLeft, ConfirmLeft, ClearLeft</text>
+
+          <rect x="430" y="300" width="274" height="44" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
+          <text x="442" y="320" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">[AckRight]</text>
+          <text x="442" y="336" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">MarkRight, DispatchRight, ConfirmRight, ClearRight</text>
+
+          <text x="16" y="372" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif">After Submit the external menu is the post-step menu. The concealed names are absent from that step's external trace.</text>
+          <text x="16" y="392" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif">Offering RouteLeft does not select a branch. Taking AckLeft performs only the left continuation's domain.</text>
+          <text x="16" y="414" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif">Do not flip a coin and drop the other continuation.</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span class="l-state">Participant state</span>
+        <span class="l-edge">Visible external event</span>
+        <span class="l-hidden">Concealed internal step</span>
+        <span class="l-refuse">Hidden name refused</span>
+        <span class="l-shared">One visible continuation</span>
       </div>
     </article>
   </div>

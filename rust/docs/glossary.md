@@ -37,9 +37,11 @@ classes for the same closure. State and event enums in this crate are `Copy`;
 pure steps take them by value.
 
 **CSP (Communicating Sequential Processes)**
-A classical concurrency / process model (Hoare and others). This sample only
-borrows one idea: a process may **offer** some events and **refuse** others.
-It is a sequential teaching crate, with no CSP runtime or channel library.
+A classical concurrency / process model (Hoare and others). This sample borrows
+three ideas and implements them as ordinary functions: a process may **offer**
+some events and **refuse** others; two processes may run in **alphabetised
+parallel**; **hiding** turns synchronizing events into **internal events**.
+There is no CSP runtime, model checker, or channel library.
 
 **engagement**
 Whether the machine **takes** an event (accept) or **declines** it (refuse /
@@ -61,12 +63,33 @@ tradition. The Rust module is `connection`, not a package named `gof`.
 **guard**
 A check that says “this event is illegal in the current situation,” so the
 machine refuses. Example: `door::policy::guard_refusal` declines opening the
-door while the latch is locked.
+door while the latch is locked. A guard is an outside predicate. It is not the
+refusal derived by [parallel composition](#parallel-composition-alphabetised).
+
+**hiding**
+Removing events from the external alphabet while those events still run.
+`dispatch` hides `RouteLeft` and `RouteRight`. The caller cannot offer those
+names, and cannot decline them to stay in the pre-hidden state. `Submit` and
+the acks stay offerable. After the concealed step the menu is the post-step
+menu, and the concealed name is not an external transition. **Benefit:**
+internal wiring proceeds without the environment seeing it or blocking it.
+**When to use:** the environment must not take part in that wiring. Hiding is
+where a deterministic network becomes nondeterministic: before it, offering
+`RouteLeft` selects the left branch; after it, both branches are possible.
 
 **I/O**
 Side effects outside pure calculation: driving a lamp, opening a file handle,
 opening a session, scheduling a timer. Those intents are listed in the
 **domain** sink and performed only at the **boundary**.
+
+**internal event**
+A concealed event the composition takes by itself. After `Submit`, dispatch
+changes its external menu from `[Submit]` to `[AckLeft]` and `[AckRight]`
+with no further external event. Both continuations are in the pure result.
+The caller does not choose the branch, and a hidden offer does not select
+one. Taking `AckLeft` performs only the left continuation's domain.
+**Benefit:** the environment sees the possible visible futures and not a
+secret coin flip. **When to use:** the environment must not choose the branch.
 
 **menu**
 Which operations are available **right now**. When `Closed`, `Read` is not on
@@ -77,6 +100,18 @@ and `step_offer` encode that as accept vs refuse.
 To present an event as something the machine is willing to handle. In the
 partial sample, the pure step is an **offer**: it returns `Accepted` or
 `Refused`.
+
+**parallel composition (alphabetised)**
+Two partial participants, each with an alphabet. An event in both alphabets
+is a **rendezvous**: `handoff_step` accepts `Transfer` only when the sender
+and the receiver both offer it, both advance, and domain runs sender then
+receiver. If either refuses, neither state changes and `HandoffStep::Refused`
+has no domain field. An event in one alphabet, such as `Load`, advances only
+that participant. **Benefit:** the joint refusal is derived from the
+participants' menus. **When to use:** every participant must offer the event.
+A single menu cannot require a second party. A state tree's unhandled event
+means no node in that one machine took it. An orthogonal container guard is
+an outside predicate, not two menus agreeing.
 
 **protocol**
 A small conversation ruleset between caller and machine (what you may do in
@@ -146,8 +181,8 @@ successor before the boundary applies. Export labels the event column `ε`.
 The impure shell around a pure step: apply effects, talk to bags and clocks,
 update stored state. Pure steps do not call `apply_cross_cutting`, ports, or
 clocks. In each vignette the shell is the parent module (`TrafficLight`,
-`FileProtocol`, `Connection`, `DoorSystem`, `PlayerEngagement`). The pure
-step lives in `policy` and is not re-exported by the parent.
+`FileProtocol`, `Connection`, `DoorSystem`, `PlayerEngagement`, `Handoff`,
+`Dispatch`). The pure step lives in `policy` and is not re-exported by the parent.
 
 **bundle (cross-cutting)**
 Helpers that build the usual audit / metric / trace list for an accept or
@@ -403,6 +438,8 @@ engagement instance.** Sample: `player::PlayerEngagement`. Full contrast:
 | Hierarchical | `HierarchyStep` | `apply_fragments`, then assign | Handled or unhandled, with parent exit/enter |
 | Orthogonal region | `StepResult` | `apply_accepted` | Total inside each region |
 | Orthogonal guard | `Option` of a refuse CC list | `apply_refusal` | The whole system says no, cross-cutting only |
+| Parallel | `HandoffStep` | assign participants that took the event; `apply_refusal` on refuse | Shared event only when both offer it; private event advances one side |
+| Hiding / internal | `DispatchStep` | refuse concealed names; keep every continuation | Concealed sync runs by itself; the caller does not pick the branch |
 | Timers / ε | same as host kind | multi-bag apply, or drain the successor before apply | When steps run, not a separate accept/refuse kind |
 
 Full prose: [README — Total vs partial](../README.md#total-vs-partial-the-main-fork).

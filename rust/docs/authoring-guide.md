@@ -33,6 +33,8 @@ re-exports of those helpers on the parent module.
 | List recording | `bag::RecordingBag<T>` — own one; there is no port trait |
 | Inter-proc engagement | `player::PlayerEngagement`, `SessionStore`, `ThinPlayerCommand` |
 | Product export | `export_doc::product_evaluate_total` / `_offer` / `_hierarchy` / `_automatic`; `export_all_document` |
+| Parallel composition | `handoff::policy::handoff_step` → `HandoffStep`; live `Handoff::offer` |
+| Hiding / internal events | `dispatch::policy::external_step` → `DispatchStep`; live `Dispatch::offer` |
 | Tests | `#[cfg(test)]` next to the pure step and next to the live shell |
 
 ---
@@ -56,7 +58,8 @@ re-exports of those helpers on the parent module.
 7. **Export:** explicit state and event lists, a product helper, optional
    Mermaid. Call the pure step. Do not construct `Connection` for export
    (`Connection::new` applies entry fragments). A boundary-only inter-proc
-   vignette may skip a product table. Player does.
+   vignette may skip a product table. Player, Handoff, and Dispatch do.
+   Leave them out of `export_all_document` so the Kotlin row lock stays intact.
 8. **Tests:** pure-API rows match export rows when the machine is exported;
    refuse carries no domain; `handle` / `offer` / `engage` mutates the env
    and the bag; the step stays free of those values.
@@ -252,6 +255,92 @@ cargo run --quiet --bin export > export.md
 
 Product evaluators call pure functions. They do not construct `Connection`
 (init applies entry). They do not advance clocks or call `poll_due`.
+
+---
+
+## Parallel composition (copy Handoff)
+
+**Benefit:** a shared event is a rendezvous. It is accepted only when every
+participant whose alphabet contains it currently offers it. Both participants
+then advance, and domain runs in a fixed order (sender, then receiver). If
+either refuses, neither state changes and there is no domain list. An event in
+only one alphabet advances that participant alone.
+
+**When to use:** every participant must offer the event. A single menu
+(FileProtocol) has one acceptance set and cannot require a second party. A
+state tree (Connection) bubbles inside one machine; unhandled means no node
+took the event, which is a different fact from "the other party refused." An
+orthogonal container guard (DoorSystem) is an outside predicate on two
+regions. The latch does not offer `Open`, and the guard is not derived from
+two menus.
+
+**Files:** `src/handoff/policy.rs`, `src/handoff.rs`.
+
+1. Give each participant a state enum, an alphabet, and an offer function that
+   returns `Some((next, domain))` or `None`.
+2. `handoff_step` matches alphabet membership. Shared and both offer →
+   `Accepted` with `Participation::Shared` and sender domain then receiver
+   domain. Shared and either misses → `Refused` with no domain field. Private
+   and that side offers → `Accepted` with only that side's domain.
+3. Boundary: `Handoff::offer` applies cross-cutting, assigns only the
+   participants named by `Participation`, and runs `apply_domain_handoff` on
+   accept. Refusal goes through `apply_refusal` and assigns nothing.
+4. No product table. The Kotlin export oracle locks the pre-existing rows.
+
+```text
+pure handoff_step → assign participants that took the event → cross-cutting → domain
+shared refusal → cross-cutting only
+```
+
+---
+
+## Hiding (copy Dispatch)
+
+**Benefit:** concealed events run automatically and are invisible. The caller
+cannot engage a concealed name, and cannot block it to keep the pre-hidden
+state. Events outside the hidden set stay externally offerable. After the
+concealed step the external menu is the post-step menu, and the concealed
+name is not an external transition.
+
+**When to use:** internal wiring must proceed without the environment seeing
+it or blocking it. This is where a deterministic network becomes
+nondeterministic. Before hiding, `parallel_step` on `RouteLeft` selects the
+left branch. After hiding, `external_step` refuses that name.
+
+**Files:** `src/dispatch/policy.rs`, `src/dispatch.rs`.
+
+1. Mark the synchronizing names with `concealed_events`.
+2. `external_step` refuses a concealed name before the parallel rule runs, so
+   the refusal has no domain field and no transition audit.
+3. A visible accept runs `parallel_step`, then one concealed step. Every
+   enabled hidden event becomes its own continuation. The pre-hidden state is
+   not a result when a hidden event is enabled.
+4. `Dispatch::offer` uses `apply_refusal` for a concealed name and leaves the
+   worlds unchanged.
+
+---
+
+## Internal events (copy Dispatch)
+
+**Benefit:** the composition can change what it offers with no further
+external event. Hiding the events that arbitrate between two visible
+continuations leaves both continuations observable. The caller cannot force a
+branch by offering a hidden event. Taking one visible continuation performs
+only that continuation's domain.
+
+**When to use:** the environment must not choose the branch. Return the set of
+continuations. Do not collapse the choice to one successor.
+
+**Same files as hiding.** `Submit` from idle is ingress-only and performs
+`AcceptJob`. The concealed step then yields `[AckLeft]` and `[AckRight]`.
+`AckLeft` performs `MarkLeft`, `DispatchLeft`, `ConfirmLeft`, and `ClearLeft`.
+The right branch's intents are not performed.
+
+```text
+visible offer → if concealed, refuse
+             → else parallel step, then every one-step hidden successor
+later visible offer → perform that continuation's concealed domain, then the offer's domain
+```
 
 ---
 

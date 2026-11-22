@@ -585,7 +585,7 @@ pub fn export_all_document() -> String {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::path::Path;
 
@@ -624,7 +624,7 @@ mod tests {
     }
 
     #[test]
-    fn export_rows_match_the_kotlin_oracle() {
+    pub(crate) fn export_rows_match_the_kotlin_oracle() {
         let doc = export_all_document();
         let again = export_all_document();
         assert_eq!(doc, again, "two pure exports are byte-identical");
@@ -643,7 +643,7 @@ mod tests {
     }
 
     #[test]
-    fn committed_export_matches_the_function() {
+    pub(crate) fn committed_export_matches_the_function() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("export.md");
         let committed = std::fs::read_to_string(&path)
             .unwrap_or_else(|err| panic!("read {}: {err}", path.display()));

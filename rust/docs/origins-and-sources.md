@@ -150,10 +150,12 @@ motivations* from that world (`after`, completion) without SCXML fidelity.
 
 **In this crate:** `file_protocol` — explicit alphabet; Closed vs Opened
 menus; `OfferOutcome::Accepted` or `Refused`; a refuse cannot declare domain
-I/O.
+I/O. `handoff` — alphabetised parallel of two participants; a shared event
+is taken only when both offer it. `dispatch` — hiding the synchronizing
+choice, so both visible continuations stay in the pure result.
 
-**Not in this crate:** a CSP model checker, parallel composition operators, or
-multi-process synchronization.
+**Not in this crate:** a CSP model checker, an arbitrary-sized process
+network, renaming, or divergence checking.
 
 **Primary concept source:**
 
