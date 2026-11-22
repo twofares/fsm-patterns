@@ -106,19 +106,17 @@ impl SwingEffect {
 /// Closed alphabet for this machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DoorEvent {
-    Unlock,
-    Lock,
-    Open,
-    Close,
+    Latch(LatchEvent),
+    Swing(SwingEvent),
 }
 
 impl DoorEvent {
     pub fn label(self) -> &'static str {
         match self {
-            DoorEvent::Unlock => "Unlock",
-            DoorEvent::Lock => "Lock",
-            DoorEvent::Open => "Open",
-            DoorEvent::Close => "Close",
+            DoorEvent::Latch(LatchEvent::Unlock) => "Unlock",
+            DoorEvent::Latch(LatchEvent::Lock) => "Lock",
+            DoorEvent::Swing(SwingEvent::OpenDoor) => "Open",
+            DoorEvent::Swing(SwingEvent::CloseDoor) => "Close",
         }
     }
 }
@@ -179,7 +177,7 @@ pub fn guard_refusal(
 ) -> Option<Vec<CrossCuttingEffect>> {
     let config = format!("latch={}, swing={}", latch.label(), swing.label());
     match event {
-        DoorEvent::Open if latch == LatchState::Locked => {
+        DoorEvent::Swing(SwingEvent::OpenDoor) if latch == LatchState::Locked => {
             let reason = "cannot open while locked";
             Some(refuse_cross_cutting(
                 "DoorSystem",
@@ -191,7 +189,7 @@ pub fn guard_refusal(
                 reason,
             ))
         }
-        DoorEvent::Lock if swing == SwingState::Open => {
+        DoorEvent::Latch(LatchEvent::Lock) if swing == SwingState::Open => {
             let reason = "cannot lock while door is open";
             Some(refuse_cross_cutting(
                 "DoorSystem",
@@ -213,7 +211,11 @@ mod tests {
 
     #[test]
     fn open_while_locked_is_some_and_unlock_is_none() {
-        let refused = guard_refusal(DoorEvent::Open, LatchState::Locked, SwingState::Closed);
+        let refused = guard_refusal(
+            DoorEvent::Swing(SwingEvent::OpenDoor),
+            LatchState::Locked,
+            SwingState::Closed,
+        );
         let Some(effects) = refused else {
             panic!("open while locked must refuse");
         };
@@ -225,7 +227,28 @@ mod tests {
         assert!(labels
             .iter()
             .any(|label| label == "Metric.Inc(door.refuse)"));
-        assert!(guard_refusal(DoorEvent::Unlock, LatchState::Locked, SwingState::Closed).is_none());
-        assert!(guard_refusal(DoorEvent::Lock, LatchState::Unlocked, SwingState::Open).is_some());
+        assert!(labels
+            .iter()
+            .any(|label| label == "Trace.Span(door.policy,cannot open while locked)"));
+        assert!(guard_refusal(
+            DoorEvent::Latch(LatchEvent::Unlock),
+            LatchState::Locked,
+            SwingState::Closed
+        )
+        .is_none());
+        assert!(guard_refusal(
+            DoorEvent::Latch(LatchEvent::Lock),
+            LatchState::Unlocked,
+            SwingState::Open
+        )
+        .is_some());
+    }
+
+    #[test]
+    fn door_event_labels_preserve_container_labels() {
+        assert_eq!(DoorEvent::Latch(LatchEvent::Unlock).label(), "Unlock");
+        assert_eq!(DoorEvent::Latch(LatchEvent::Lock).label(), "Lock");
+        assert_eq!(DoorEvent::Swing(SwingEvent::OpenDoor).label(), "Open");
+        assert_eq!(DoorEvent::Swing(SwingEvent::CloseDoor).label(), "Close");
     }
 }

@@ -81,10 +81,8 @@ impl DoorSystem {
             return false;
         }
         match event {
-            DoorEvent::Unlock => self.apply_latch(LatchEvent::Unlock),
-            DoorEvent::Lock => self.apply_latch(LatchEvent::Lock),
-            DoorEvent::Open => self.apply_swing(SwingEvent::OpenDoor),
-            DoorEvent::Close => self.apply_swing(SwingEvent::CloseDoor),
+            DoorEvent::Latch(event) => self.apply_latch(event),
+            DoorEvent::Swing(event) => self.apply_swing(event),
         }
         true
     }
@@ -137,7 +135,7 @@ mod tests {
     #[test]
     fn open_while_locked_records_no_actuator_and_unlock_then_open_does() {
         let mut door = DoorSystem::new();
-        assert!(!door.handle(DoorEvent::Open));
+        assert!(!door.handle(DoorEvent::Swing(SwingEvent::OpenDoor)));
         assert!(door.actuators.is_empty());
         assert_eq!(door.latch, LatchState::Locked);
         assert_eq!(door.swing, SwingState::Closed);
@@ -149,8 +147,8 @@ mod tests {
             .iter()
             .any(|s| s.starts_with("door.policy:")));
 
-        assert!(door.handle(DoorEvent::Unlock));
-        assert!(door.handle(DoorEvent::Open));
+        assert!(door.handle(DoorEvent::Latch(LatchEvent::Unlock)));
+        assert!(door.handle(DoorEvent::Swing(SwingEvent::OpenDoor)));
         assert_eq!(door.latch, LatchState::Unlocked);
         assert_eq!(door.swing, SwingState::Open);
         assert_eq!(
@@ -162,15 +160,15 @@ mod tests {
     #[test]
     fn lock_while_open_records_no_actuator() {
         let mut door = DoorSystem::new();
-        door.handle(DoorEvent::Unlock);
-        door.handle(DoorEvent::Open);
+        door.handle(DoorEvent::Latch(LatchEvent::Unlock));
+        door.handle(DoorEvent::Swing(SwingEvent::OpenDoor));
         door.actuators.clear();
-        assert!(!door.handle(DoorEvent::Lock));
+        assert!(!door.handle(DoorEvent::Latch(LatchEvent::Lock)));
         assert!(door.actuators.is_empty());
         assert_eq!(door.latch, LatchState::Unlocked);
         assert_eq!(door.swing, SwingState::Open);
-        door.handle(DoorEvent::Close);
-        assert!(door.handle(DoorEvent::Lock));
+        door.handle(DoorEvent::Swing(SwingEvent::CloseDoor));
+        assert!(door.handle(DoorEvent::Latch(LatchEvent::Lock)));
         assert_eq!(door.actuators.items(), &[DoorActuator::EngageDeadbolt]);
         assert_eq!(door.latch, LatchState::Locked);
     }

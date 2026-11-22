@@ -5,7 +5,7 @@
 use crate::automatic::DrainFailure;
 use crate::connection::policy::{ConnEvent, CONNECTION_WATCHDOG_MS};
 use crate::connection::Connection;
-use crate::door::policy::DoorEvent;
+use crate::door::policy::{DoorEvent, LatchEvent, SwingEvent};
 use crate::door::{DoorActuator, DoorSystem};
 use crate::file_protocol::policy::FileEvent;
 use crate::file_protocol::{FileOp, FileProtocol};
@@ -67,13 +67,13 @@ pub fn demo_text() -> Result<String, DrainFailure> {
     ));
 
     let mut door = DoorSystem::new();
-    door.handle(DoorEvent::Open);
+    door.handle(DoorEvent::Swing(SwingEvent::OpenDoor));
     line(format!(
         "Door Open while locked records {} actuators.",
         door.actuators.len()
     ));
-    door.handle(DoorEvent::Unlock);
-    door.handle(DoorEvent::Open);
+    door.handle(DoorEvent::Latch(LatchEvent::Unlock));
+    door.handle(DoorEvent::Swing(SwingEvent::OpenDoor));
     let actuators: Vec<&str> = door
         .actuators
         .items()

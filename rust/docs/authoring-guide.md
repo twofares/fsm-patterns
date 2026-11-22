@@ -153,7 +153,9 @@ dispatch is `hierarchy::dispatch_with_delegation`, bound once as
    The region step does not run. No actuator, no assign.
 3. One `CrossCuttingEnv` and one `RecordingBag<DoorActuator>` serve both
    regions.
-4. Export composes the region tables in `export_door_system`. It is not a
+4. `DoorEvent` wraps the region-specific `LatchEvent` and `SwingEvent` types;
+   its labels remain `Unlock`, `Lock`, `Open`, and `Close`.
+5. Export composes the region tables in `export_door_system`. It is not a
    full product of concurrent configurations.
 
 ---
