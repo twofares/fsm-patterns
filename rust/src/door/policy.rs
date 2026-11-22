@@ -201,7 +201,10 @@ pub fn guard_refusal(
                 reason,
             ))
         }
-        _ => None,
+        DoorEvent::Swing(SwingEvent::OpenDoor) => None,
+        DoorEvent::Latch(LatchEvent::Lock) => None,
+        DoorEvent::Latch(LatchEvent::Unlock) => None,
+        DoorEvent::Swing(SwingEvent::CloseDoor) => None,
     }
 }
 

@@ -153,7 +153,14 @@ fn accepted(state: PlayerState, event: PlayerEvent) -> Option<(PlayerState, Vec<
         (PlayerState::Paused, PlayerEvent::Skip) => {
             Some((PlayerState::Playing, domain_skip_from_paused()))
         }
-        _ => None,
+        (
+            PlayerState::Idle,
+            PlayerEvent::Pause | PlayerEvent::Resume | PlayerEvent::Skip | PlayerEvent::TrackEnded,
+        ) => None,
+        (PlayerState::Playing, PlayerEvent::Play | PlayerEvent::Resume) => None,
+        (PlayerState::Paused, PlayerEvent::Play | PlayerEvent::Pause | PlayerEvent::TrackEnded) => {
+            None
+        }
     }
 }
 

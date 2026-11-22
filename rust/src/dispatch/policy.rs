@@ -399,7 +399,31 @@ fn ingress_offer(
         (IngressState::WaitRight, DispatchEvent::AckRight) => {
             Some((IngressState::Idle, vec![DispatchEffect::ConfirmRight]))
         }
-        _ => None,
+        (
+            IngressState::Idle,
+            DispatchEvent::RouteLeft
+            | DispatchEvent::RouteRight
+            | DispatchEvent::AckLeft
+            | DispatchEvent::AckRight,
+        ) => None,
+        (
+            IngressState::Pending,
+            DispatchEvent::Submit | DispatchEvent::AckLeft | DispatchEvent::AckRight,
+        ) => None,
+        (
+            IngressState::WaitLeft,
+            DispatchEvent::Submit
+            | DispatchEvent::RouteLeft
+            | DispatchEvent::RouteRight
+            | DispatchEvent::AckRight,
+        ) => None,
+        (
+            IngressState::WaitRight,
+            DispatchEvent::Submit
+            | DispatchEvent::RouteLeft
+            | DispatchEvent::RouteRight
+            | DispatchEvent::AckLeft,
+        ) => None,
     }
 }
 
@@ -420,7 +444,24 @@ fn router_offer(
         (RouterState::SentRight, DispatchEvent::AckRight) => {
             Some((RouterState::Idle, vec![DispatchEffect::ClearRight]))
         }
-        _ => None,
+        (
+            RouterState::Idle,
+            DispatchEvent::Submit | DispatchEvent::AckLeft | DispatchEvent::AckRight,
+        ) => None,
+        (
+            RouterState::SentLeft,
+            DispatchEvent::Submit
+            | DispatchEvent::RouteLeft
+            | DispatchEvent::RouteRight
+            | DispatchEvent::AckRight,
+        ) => None,
+        (
+            RouterState::SentRight,
+            DispatchEvent::Submit
+            | DispatchEvent::RouteLeft
+            | DispatchEvent::RouteRight
+            | DispatchEvent::AckLeft,
+        ) => None,
     }
 }
 
