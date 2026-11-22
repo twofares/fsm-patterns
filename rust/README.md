@@ -149,7 +149,7 @@ Do not add a framework trait that machines must implement to register transition
 | **CSP / partial** | FileProtocol | `file_protocol::policy::step_offer` → `OfferOutcome` | `apply_offer` | `product_evaluate_offer` (`ProductOffer`) |
 | **Partial + inter-proc** | Player | `player::policy::step_offer` → `OfferOutcome` | `PlayerEngagement::engage` + `apply_offer` | Boundary vignette (no product table) |
 | **Hierarchical** | Connection | `connection::policy::connection_step` → `HierarchyStep` | `apply_fragments`, then assign | `product_evaluate_hierarchy` (`ProductHierarchy`) |
-| **Orthogonal** | DoorSystem | Region `step` + `guard_refusal` | Region: `apply_accepted`; guard: `apply_refusal` | Compose region tables |
+| **Orthogonal** | DoorSystem | Region `step`; `guard_refusal` → `Option` | Region: `apply_accepted`; guard: `apply_refusal` | Compose region tables |
 | **Timers** | Light dwell; Online watchdog; player track-end | Domain wraps `TimerIntent<E>` (`event: E`) | `TimerPort<E>` on the live machine or the engagement | Timer labels (no clocks) |
 | **Automatic (ε)** | Flash → Red | `traffic::policy::automatic_step` | Drain the successor before apply; `handle` returns `Result` | `product_evaluate_automatic` |
 

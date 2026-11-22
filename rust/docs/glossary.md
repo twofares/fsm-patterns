@@ -123,7 +123,7 @@ closures differ: a live field, or store plus remote deliver). See
 **apply_refusal**
 Boundary helper that runs cross-cutting only. No domain, no state assign.
 Used for orthogonal container guards (`DoorSystem::handle` when
-`guard_refusal` is non-empty).
+`guard_refusal` returns `Some`).
 
 **Arm / Cancel**
 Variants of [`TimerIntent`](#timerintent). The pure step **declares** them
@@ -402,7 +402,7 @@ engagement instance.** Sample: `player::PlayerEngagement`. Full contrast:
 | Partial / inter-proc | `OfferOutcome` | `apply_offer` (store + remote) | Same helper; remote deliver + external store |
 | Hierarchical | `HierarchyStep` | `apply_fragments`, then assign | Handled or unhandled, with parent exit/enter |
 | Orthogonal region | `StepResult` | `apply_accepted` | Total inside each region |
-| Orthogonal guard | refuse CC list | `apply_refusal` | The whole system says no, cross-cutting only |
+| Orthogonal guard | `Option` of a refuse CC list | `apply_refusal` | The whole system says no, cross-cutting only |
 | Timers / ε | same as host kind | multi-bag apply, or drain the successor before apply | When steps run, not a separate accept/refuse kind |
 
 Full prose: [README — Total vs partial](../README.md#total-vs-partial-the-main-fork).

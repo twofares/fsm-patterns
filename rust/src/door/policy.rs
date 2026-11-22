@@ -170,18 +170,18 @@ pub fn swing_step(state: SwingState, event: SwingEvent) -> StepResult<SwingState
     }
 }
 
-/// A non-empty result is cross-cutting only. The region step does not run.
-/// There is no successor and no actuator intent on this path.
+/// `Some` is a cross-cutting refusal. `None` means the region step runs.
+/// There is no successor and no actuator intent on a refusal.
 pub fn guard_refusal(
     event: DoorEvent,
     latch: LatchState,
     swing: SwingState,
-) -> Vec<CrossCuttingEffect> {
+) -> Option<Vec<CrossCuttingEffect>> {
     let config = format!("latch={}, swing={}", latch.label(), swing.label());
     match event {
         DoorEvent::Open if latch == LatchState::Locked => {
             let reason = "cannot open while locked";
-            refuse_cross_cutting(
+            Some(refuse_cross_cutting(
                 "DoorSystem",
                 &config,
                 event.label(),
@@ -189,11 +189,11 @@ pub fn guard_refusal(
                 "door.refuse",
                 "door.policy",
                 reason,
-            )
+            ))
         }
         DoorEvent::Lock if swing == SwingState::Open => {
             let reason = "cannot lock while door is open";
-            refuse_cross_cutting(
+            Some(refuse_cross_cutting(
                 "DoorSystem",
                 &config,
                 event.label(),
@@ -201,8 +201,31 @@ pub fn guard_refusal(
                 "door.refuse",
                 "door.policy",
                 reason,
-            )
+            ))
         }
-        _ => Vec::new(),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn open_while_locked_is_some_and_unlock_is_none() {
+        let refused = guard_refusal(DoorEvent::Open, LatchState::Locked, SwingState::Closed);
+        let Some(effects) = refused else {
+            panic!("open while locked must refuse");
+        };
+        let labels: Vec<_> = effects
+            .iter()
+            .map(CrossCuttingEffect::export_label)
+            .collect();
+        assert!(labels.iter().any(|label| label == "Audit.LogRefusal"));
+        assert!(labels
+            .iter()
+            .any(|label| label == "Metric.Inc(door.refuse)"));
+        assert!(guard_refusal(DoorEvent::Unlock, LatchState::Locked, SwingState::Closed).is_none());
+        assert!(guard_refusal(DoorEvent::Lock, LatchState::Unlocked, SwingState::Open).is_some());
     }
 }

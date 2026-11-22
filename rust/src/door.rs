@@ -73,11 +73,10 @@ impl DoorSystem {
         format!("latch={}, swing={}", self.latch.label(), self.swing.label())
     }
 
-    /// Non-empty `guard_refusal` goes through `apply_refusal` (cross-cutting only,
-    /// no assign, no actuator). Otherwise `apply_accepted` on the region step.
+    /// `Some` from `guard_refusal` goes through `apply_refusal` (cross-cutting only,
+    /// no assign, no actuator). `None` uses `apply_accepted` on the region step.
     pub fn handle(&mut self, event: DoorEvent) -> bool {
-        let refusal = guard_refusal(event, self.latch, self.swing);
-        if !refusal.is_empty() {
+        if let Some(refusal) = guard_refusal(event, self.latch, self.swing) {
             apply_refusal(&refusal, &mut self.cross_cutting);
             return false;
         }

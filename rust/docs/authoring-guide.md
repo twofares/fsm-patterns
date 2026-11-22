@@ -147,9 +147,9 @@ dispatch is `hierarchy::dispatch_with_delegation`, bound once as
 
 1. Regions use the total-flat recipe (`latch_step`, `swing_step`) and
    `apply_accepted`.
-2. Container guards: `guard_refusal` returns a cross-cutting list, empty when
-   the event is legal. The shipped guards are Open while Locked, and Lock
-   while the swing is Open. A non-empty list goes through **`apply_refusal`**.
+2. Container guards: `guard_refusal` returns `Option` of a cross-cutting list,
+   `None` when the event is legal. The shipped guards are Open while Locked,
+   and Lock while the swing is Open. `Some` goes through **`apply_refusal`**.
    The region step does not run. No actuator, no assign.
 3. One `CrossCuttingEnv` and one `RecordingBag<DoorActuator>` serve both
    regions.
