@@ -618,7 +618,7 @@ pub(crate) mod tests {
     }
 
     fn oracle() -> String {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fsm-patterns/export.md");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../kotlin/export.md");
         std::fs::read_to_string(&path)
             .unwrap_or_else(|err| panic!("read {}: {err}", path.display()))
     }

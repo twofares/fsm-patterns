@@ -1,6 +1,6 @@
 # fsm-patterns-rust
 
-Std-only Rust teaching port of [fsm-patterns](../fsm-patterns). Classical finite-state
+Std-only Rust teaching port of [the Kotlin implementation](../kotlin). Classical finite-state
 machines, a little hierarchy and concurrency, and CSP-style refusal, as ordinary
 functions. There is no FSM, statechart, or SCXML crate. Copy a vignette into a
 product. Do not wrap this package in a machine trait or a transition registry.
