@@ -1,0 +1,15 @@
+[package]
+name = "fsm-patterns-rust"
+version = "0.1.0"
+edition = "2021"
+description = "Std-only Rust teaching port of fsm-patterns: pure steps, boundary apply, no FSM crate"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "demo"
+path = "src/bin/demo.rs"
+
+[[bin]]
+name = "export"
+path = "src/bin/export.rs"

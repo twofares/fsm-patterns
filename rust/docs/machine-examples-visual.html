@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Didactic machine examples — FSM sample</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: #1a2332;
+      --border: #2d3a4d;
+      --text: #e7ecf3;
+      --muted: #8b9bb4;
+      --accent: #5b9fd4;
+      --red: #e85d5d;
+      --green: #3ecf8e;
+      --yellow: #e8c547;
+      --flash: #c084fc;
+      --blue: #5b9fd4;
+      --orange: #f0a05a;
+      --node: #243044;
+      --edge: #6b7c93;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 2rem 1.5rem 3rem;
+      font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      max-width: 1100px;
+      margin: 0 auto 2rem;
+    }
+    header h1 {
+      font-size: 1.55rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      margin: 0 0 0.4rem;
+    }
+    header p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 52rem;
+    }
+    .grid {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+    }
+    @media (min-width: 900px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+      .span-2 { grid-column: 1 / -1; }
+    }
+    article {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem 1.25rem 1.35rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      background: rgba(91, 159, 212, 0.12);
+      border: 1px solid rgba(91, 159, 212, 0.35);
+      padding: 0.2rem 0.5rem;
+      border-radius: 999px;
+    }
+    article h2 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 650;
+    }
+    article .path {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    article .blurb {
+      margin: 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .diagram {
+      background: #121a24;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 0.75rem;
+      overflow-x: auto;
+    }
+    svg {
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem 1rem;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .legend span::before {
+      content: "";
+      display: inline-block;
+      width: 0.65rem;
+      height: 0.65rem;
+      border-radius: 2px;
+      margin-right: 0.35rem;
+      vertical-align: -1px;
+    }
+    .l-state::before { background: var(--node); border: 1px solid var(--edge); }
+    .l-edge::before { background: var(--edge); }
+    .l-timer::before { background: var(--orange); }
+    .l-auto::before { background: var(--flash); }
+    .l-refuse::before { background: var(--red); }
+    .l-shared::before { background: var(--green); }
+    .l-hidden::before { background: var(--flash); }
+    footer {
+      max-width: 1100px;
+      margin: 1.75rem auto 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    footer code {
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 0.78rem;
+      color: #a8b8d0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Didactic machine examples</h1>
+    <p>
+      Structural view of the in-process machines in this Rust pure-step dual-sink port.
+      Labels match the state and event enums. Timers, automatic (ε) edges, alphabetised parallel, and hiding are called out where they appear.
+    </p>
+  </header>
+
+  <div class="grid">
+    <!-- TrafficLight -->
+    <article>
+      <div>
+        <span class="badge">Flat · total</span>
+        <h2>TrafficLight</h2>
+        <div class="path">src/traffic/ · policy::step + policy::automatic_step · boundary::apply_accepted · automatic::drain_automatic</div>
+      </div>
+      <p class="blurb">
+        Total flat cycle Red → Green → Yellow → Red on Tick or DwellElapsed (cancel dwell, arm dwell, drive lamp).
+        Emergency from those colors enters Flash (cancel dwell, drive the Flash lamp, no arm) and includes the light.emergency trace.
+        Tick, DwellElapsed, and Emergency while Flash stay in Flash. Exited only by ε.
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 420 324" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="TrafficLight state diagram">
+          <defs>
+            <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
+            </marker>
+            <marker id="arrow-o" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#f0a05a"/>
+            </marker>
+            <marker id="arrow-p" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#c084fc"/>
+            </marker>
+            <marker id="arrow-r" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#e85d5d"/>
+            </marker>
+          </defs>
+          <!-- states -->
+          <rect x="24" y="100" width="78" height="40" rx="8" fill="#3a1f1f" stroke="#e85d5d" stroke-width="1.5"/>
+          <text x="63" y="125" text-anchor="middle" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="600">Red</text>
+
+          <rect x="170" y="28" width="78" height="40" rx="8" fill="#1a3328" stroke="#3ecf8e" stroke-width="1.5"/>
+          <text x="209" y="53" text-anchor="middle" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="600">Green</text>
+
+          <rect x="316" y="100" width="78" height="40" rx="8" fill="#332e1a" stroke="#e8c547" stroke-width="1.5"/>
+          <text x="355" y="125" text-anchor="middle" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="600">Yellow</text>
+
+          <rect x="170" y="200" width="78" height="40" rx="8" fill="#2a1f3a" stroke="#c084fc" stroke-width="1.5"/>
+          <text x="209" y="225" text-anchor="middle" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="600">Flash</text>
+
+          <!-- cycle edges -->
+          <path d="M102,108 Q160,70 170,55" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#arrow)"/>
+          <text x="118" y="72" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Tick / Dwell</text>
+
+          <path d="M248,55 Q300,70 330,100" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#arrow)"/>
+          <text x="278" y="72" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Tick / Dwell</text>
+
+          <!-- Yellow → Red (Tick / Dwell) -->
+          <path d="M316,130 Q190,155 102,125" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#arrow)"/>
+          <text x="200" y="168" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Tick / Dwell</text>
+
+          <!-- Emergency to Flash from dwell colors -->
+          <path d="M63,140 Q100,185 170,210" fill="none" stroke="#e85d5d" stroke-width="1.4" marker-end="url(#arrow-r)"/>
+          <path d="M209,68 Q209,140 209,200" fill="none" stroke="#e85d5d" stroke-width="1.4" marker-end="url(#arrow-r)"/>
+          <path d="M355,140 Q300,185 248,210" fill="none" stroke="#e85d5d" stroke-width="1.4" marker-end="url(#arrow-r)"/>
+          <text x="230" y="155" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Emergency</text>
+
+          <!-- ε Flash → Red -->
+          <path d="M180,220 Q100,250 55,145" fill="none" stroke="#c084fc" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arrow-p)"/>
+          <text x="70" y="250" fill="#c084fc" font-size="11" font-family="system-ui,sans-serif" font-weight="600">ε automatic</text>
+
+          <path d="M206,240 C220,278 278,278 248,228" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#arrow)"/>
+          <text x="210" y="308" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Tick, DwellElapsed, Emergency stay in Flash</text>
+
+          <!-- timer note -->
+          <text x="210" y="16" text-anchor="middle" fill="#f0a05a" font-size="10" font-family="system-ui,sans-serif">dwell color: Cancel, Arm, DriveLamp · Flash enter: Cancel, DriveLamp, no Arm</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span class="l-state">State</span>
+        <span class="l-edge">Tick / DwellElapsed</span>
+        <span class="l-refuse">Emergency</span>
+        <span class="l-auto">ε automatic_step</span>
+        <span class="l-timer">Timer domain</span>
+      </div>
+    </article>
+
+    <!-- FileProtocol -->
+    <article>
+      <div>
+        <span class="badge">CSP · partial</span>
+        <h2>FileProtocol</h2>
+        <div class="path">src/file_protocol/ · policy::step_offer → OfferOutcome · boundary::apply_offer</div>
+      </div>
+      <p class="blurb">
+        Menu-style accept/refuse. Domain I/O only on Accepted; refuse is cross-cutting only (no domain).
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 420 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="FileProtocol state diagram">
+          <defs>
+            <marker id="a2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
+            </marker>
+            <marker id="a2r" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#e85d5d"/>
+            </marker>
+          </defs>
+          <rect x="48" y="80" width="100" height="44" rx="8" fill="#243044" stroke="#5b9fd4" stroke-width="1.5"/>
+          <text x="98" y="107" text-anchor="middle" fill="#e7ecf3" font-size="14" font-family="system-ui,sans-serif" font-weight="600">Closed</text>
+
+          <rect x="272" y="80" width="100" height="44" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.5"/>
+          <text x="322" y="107" text-anchor="middle" fill="#e7ecf3" font-size="14" font-family="system-ui,sans-serif" font-weight="600">Opened</text>
+
+          <path d="M148,95 H270" fill="none" stroke="#6b7c93" stroke-width="1.5" marker-end="url(#a2)"/>
+          <text x="209" y="88" text-anchor="middle" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif">Open ✓</text>
+
+          <path d="M272,115 H148" fill="none" stroke="#6b7c93" stroke-width="1.5" marker-end="url(#a2)"/>
+          <text x="209" y="132" text-anchor="middle" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif">Close ✓</text>
+
+          <path d="M372,80 Q400,50 340,50 Q310,50 322,80" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a2)"/>
+          <text x="370" y="42" text-anchor="middle" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif">Read ✓</text>
+
+          <!-- refuse self-loops dashed -->
+          <path d="M48,90 Q20,50 70,50 Q100,50 98,80" fill="none" stroke="#e85d5d" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a2r)"/>
+          <text x="40" y="42" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Read/Close ✗</text>
+
+          <path d="M372,124 Q400,170 322,170 Q280,170 280,124" fill="none" stroke="#e85d5d" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#a2r)"/>
+          <text x="340" y="188" text-anchor="middle" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Open ✗ refuse (no domain)</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span class="l-state">State</span>
+        <span class="l-edge">Accepted (domain OK)</span>
+        <span class="l-refuse">Refused (CC only)</span>
+      </div>
+    </article>
+
+    <!-- Connection hierarchy -->
+    <article class="span-2">
+      <div>
+        <span class="badge">Hierarchical · GoF</span>
+        <h2>Connection</h2>
+        <div class="path">src/connection/ · policy::connection_step → HierarchyStep · boundary::apply_fragments · Online watchdog timer</div>
+      </div>
+      <p class="blurb">
+        Offline leaf + Online superstate with Idle / Transferring. Disconnect and WatchdogTimeout on Online go to Offline from either leaf.
+        Unhandled events bubble to Online. Enter Online is OpenSession then Arm watchdog; exit is Cancel then CloseSession.
+        Heartbeat keeps the current leaf and does not re-arm. Idle ↔ Transferring does not exit Online (watchdog stays).
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 720 352" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Connection hierarchy state diagram">
+          <defs>
+            <marker id="a3" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
+            </marker>
+            <marker id="a3o" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#f0a05a"/>
+            </marker>
+            <marker id="a3r" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#e85d5d"/>
+            </marker>
+          </defs>
+          <!-- Offline -->
+          <rect x="40" y="120" width="100" height="44" rx="8" fill="#243044" stroke="#8b9bb4" stroke-width="1.5"/>
+          <text x="90" y="147" text-anchor="middle" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="600">Offline</text>
+          <text x="90" y="108" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">leaf</text>
+
+          <!-- Online composite -->
+          <rect x="220" y="40" width="460" height="220" rx="12" fill="#162030" stroke="#5b9fd4" stroke-width="1.5" stroke-dasharray="6 4"/>
+          <text x="240" y="64" fill="#5b9fd4" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Online (superstate)</text>
+          <text x="240" y="82" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">enter: OpenSession + Arm(watchdog) · exit: Cancel + CloseSession</text>
+          <text x="240" y="100" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Unhandled on a leaf bubbles to Online</text>
+          <text x="240" y="114" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Idle ↔ Transferring keeps Online (LCA, watchdog stays)</text>
+
+          <!-- Idle / Transferring -->
+          <rect x="280" y="130" width="110" height="44" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.5"/>
+          <text x="335" y="157" text-anchor="middle" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="600">Idle</text>
+
+          <rect x="500" y="130" width="130" height="44" rx="8" fill="#243044" stroke="#e8c547" stroke-width="1.5"/>
+          <text x="565" y="157" text-anchor="middle" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="600">Transferring</text>
+
+          <!-- Connect Offline → Idle -->
+          <path d="M140,142 H280" fill="none" stroke="#6b7c93" stroke-width="1.5" marker-end="url(#a3)"/>
+          <text x="200" y="134" text-anchor="middle" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif">Connect</text>
+
+          <!-- Idle ↔ Transferring -->
+          <path d="M390,142 H500" fill="none" stroke="#6b7c93" stroke-width="1.5" marker-end="url(#a3)"/>
+          <text x="445" y="134" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">StartTransfer</text>
+          <path d="M500,162 H390" fill="none" stroke="#6b7c93" stroke-width="1.5" marker-end="url(#a3)"/>
+          <text x="445" y="180" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">FinishTransfer</text>
+
+          <!-- Online handles both exits from either leaf -->
+          <path d="M335,174 C335,214 200,200 140,152" fill="none" stroke="#e85d5d" stroke-width="1.4" marker-end="url(#a3r)"/>
+          <path d="M520,174 C520,292 200,292 140,164" fill="none" stroke="#e85d5d" stroke-width="1.4" marker-end="url(#a3r)"/>
+          <text x="240" y="320" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Disconnect / WatchdogTimeout → Offline</text>
+          <text x="240" y="336" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">from Idle and from Transferring (Online handles both)</text>
+
+          <!-- Heartbeat self on Online -->
+          <path d="M620,80 Q680,100 680,150 Q680,200 600,190" fill="none" stroke="#f0a05a" stroke-width="1.3" marker-end="url(#a3o)"/>
+          <text x="640" y="120" fill="#f0a05a" font-size="10" font-family="system-ui,sans-serif">Heartbeat</text>
+          <text x="635" y="134" fill="#8b9bb4" font-size="9" font-family="system-ui,sans-serif">(same leaf, no re-arm)</text>
+
+
+        </svg>
+      </div>
+      <div class="legend">
+        <span class="l-state">Leaf / composite</span>
+        <span class="l-edge">Leaf transitions</span>
+        <span class="l-refuse">Exit Online</span>
+        <span class="l-timer">Watchdog timer</span>
+      </div>
+    </article>
+
+    <!-- Door orthogonal -->
+    <article class="span-2">
+      <div>
+        <span class="badge">Orthogonal · concurrent regions</span>
+        <h2>DoorSystem</h2>
+        <div class="path">src/door/ · Latch ∥ Swing · apply_accepted regions · apply_refusal container</div>
+      </div>
+      <p class="blurb">
+        Two independent regions (Latch, Swing) share one CrossCuttingEnv and one actuator bag.
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 720 348" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="DoorSystem orthogonal regions">
+          <defs>
+            <marker id="a4" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
+            </marker>
+          </defs>
+          <!-- Door container -->
+          <rect x="20" y="20" width="680" height="308" rx="12" fill="#162030" stroke="#2d3a4d" stroke-width="1.5"/>
+          <text x="36" y="44" fill="#e7ecf3" font-size="13" font-family="system-ui,sans-serif" font-weight="650">DoorSystem container</text>
+          <text x="36" y="62" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">shared CrossCuttingEnv + actuator bag · both guards → apply_refusal (no domain, no actuator)</text>
+
+          <!-- Latch region -->
+          <rect x="48" y="80" width="300" height="140" rx="10" fill="#1a2332" stroke="#5b9fd4" stroke-width="1.4"/>
+          <text x="64" y="102" fill="#5b9fd4" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Latch region</text>
+          <rect x="80" y="130" width="90" height="40" rx="8" fill="#243044" stroke="#e85d5d" stroke-width="1.4"/>
+          <text x="125" y="155" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Locked</text>
+          <rect x="220" y="130" width="100" height="40" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.4"/>
+          <text x="270" y="155" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Unlocked</text>
+          <path d="M170,145 H220" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a4)"/>
+          <text x="195" y="138" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Unlock</text>
+          <path d="M220,160 H170" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a4)"/>
+          <text x="195" y="178" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Lock</text>
+
+          <!-- Swing region -->
+          <rect x="372" y="80" width="300" height="140" rx="10" fill="#1a2332" stroke="#e8c547" stroke-width="1.4"/>
+          <text x="388" y="102" fill="#e8c547" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Swing region</text>
+          <rect x="404" y="130" width="90" height="40" rx="8" fill="#243044" stroke="#8b9bb4" stroke-width="1.4"/>
+          <text x="449" y="155" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Closed</text>
+          <rect x="544" y="130" width="90" height="40" rx="8" fill="#243044" stroke="#5b9fd4" stroke-width="1.4"/>
+          <text x="589" y="155" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Open</text>
+          <path d="M494,145 H544" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a4)"/>
+          <text x="519" y="138" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">OpenDoor</text>
+          <path d="M544,160 H494" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a4)"/>
+          <text x="519" y="178" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">CloseDoor</text>
+
+          <!-- concurrent mark -->
+          <text x="360" y="155" text-anchor="middle" fill="#c084fc" font-size="18" font-family="system-ui,sans-serif" font-weight="700">∥</text>
+
+          <text x="48" y="252" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Container guards · cross-cutting only, no actuator</text>
+          <text x="48" y="272" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Open while Locked: "cannot open while locked" · DoorEvent::label is Open; region step is OpenDoor</text>
+          <text x="48" y="292" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Lock while swing is Open: "cannot lock while door is open" · DoorEvent::label is Lock; region step is Lock</text>
+          <text x="48" y="312" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Region arrows stay Unlock, Lock, OpenDoor, CloseDoor. DoorEvent::label returns Unlock, Lock, Open, Close.</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span class="l-state">Region states</span>
+        <span class="l-edge">Region transitions</span>
+        <span class="l-refuse">Container guard (no actuator)</span>
+        <span class="l-auto">∥ concurrent</span>
+      </div>
+    </article>
+
+    <!-- Handoff parallel -->
+    <article class="span-2">
+      <div>
+        <span class="badge">Parallel · alphabetised rendezvous</span>
+        <h2>Handoff</h2>
+        <div class="path">src/handoff/ · policy::handoff_step → HandoffStep · assign only participants that took the event</div>
+      </div>
+      <p class="blurb">
+        Sender alphabet is Load and Transfer. Receiver alphabet is Transfer and Drain.
+        Transfer is shared, so both must offer it or neither moves and no domain I/O runs.
+        Load and Drain advance one side. Use this when agreement has to come from the two menus, not from a single protocol, a state tree, or an outside guard.
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 720 408" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Handoff alphabetised parallel diagram">
+          <defs>
+            <marker id="a5" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
+            </marker>
+            <marker id="a5g" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#3ecf8e"/>
+            </marker>
+            <marker id="a5r" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#e85d5d"/>
+            </marker>
+          </defs>
+
+          <rect x="16" y="12" width="330" height="168" rx="10" fill="#1a2332" stroke="#5b9fd4" stroke-width="1.4"/>
+          <text x="32" y="34" fill="#5b9fd4" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Sender · {Load, Transfer}</text>
+          <rect x="40" y="58" width="88" height="40" rx="8" fill="#243044" stroke="#8b9bb4" stroke-width="1.4"/>
+          <text x="84" y="83" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Idle</text>
+          <rect x="210" y="58" width="104" height="40" rx="8" fill="#243044" stroke="#5b9fd4" stroke-width="1.4"/>
+          <text x="262" y="83" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Holding</text>
+          <path d="M128,70 H210" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a5)"/>
+          <text x="169" y="62" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Load · private</text>
+          <path d="M210,90 H128" fill="none" stroke="#3ecf8e" stroke-width="1.5" marker-end="url(#a5g)"/>
+          <text x="169" y="108" text-anchor="middle" fill="#3ecf8e" font-size="10" font-family="system-ui,sans-serif">Transfer · shared</text>
+          <text x="32" y="148" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Transfer while Idle: sender does not offer it</text>
+          <text x="32" y="164" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">domain on Load: Stage</text>
+
+          <text x="360" y="100" text-anchor="middle" fill="#c084fc" font-size="18" font-family="system-ui,sans-serif" font-weight="700">∥</text>
+
+          <rect x="374" y="12" width="330" height="168" rx="10" fill="#1a2332" stroke="#e8c547" stroke-width="1.4"/>
+          <text x="390" y="34" fill="#e8c547" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Receiver · {Transfer, Drain}</text>
+          <rect x="398" y="58" width="88" height="40" rx="8" fill="#243044" stroke="#8b9bb4" stroke-width="1.4"/>
+          <text x="442" y="83" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Empty</text>
+          <rect x="568" y="58" width="104" height="40" rx="8" fill="#243044" stroke="#e8c547" stroke-width="1.4"/>
+          <text x="620" y="83" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="600">Full</text>
+          <path d="M486,70 H568" fill="none" stroke="#3ecf8e" stroke-width="1.5" marker-end="url(#a5g)"/>
+          <text x="527" y="62" text-anchor="middle" fill="#3ecf8e" font-size="10" font-family="system-ui,sans-serif">Transfer · shared</text>
+          <path d="M568,90 H486" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a5)"/>
+          <text x="527" y="108" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Drain · private</text>
+          <text x="390" y="148" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">Transfer while Full: receiver does not offer it</text>
+          <text x="390" y="164" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">domain on Drain: Store · on Transfer: Receive</text>
+
+          <text x="360" y="206" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Joint offers</text>
+          <text x="360" y="222" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Accepted domain is sender intents, then receiver intents. Refusal has no domain field.</text>
+
+          <rect x="16" y="238" width="163" height="152" rx="8" fill="#1a2332" stroke="#e85d5d" stroke-width="1.2"/>
+          <text x="26" y="258" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Shared refuse</text>
+          <text x="26" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Idle ∥ Empty</text>
+          <text x="26" y="296" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif">Transfer ✗</text>
+          <text x="26" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Neither side moves.</text>
+          <text x="26" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">No domain I/O.</text>
+          <text x="26" y="354" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Receiver offers it.</text>
+
+          <rect x="191" y="238" width="163" height="152" rx="8" fill="#1a2332" stroke="#6b7c93" stroke-width="1.2"/>
+          <text x="201" y="258" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Private Load</text>
+          <text x="201" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Idle ∥ Empty</text>
+          <text x="201" y="296" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">→ Holding ∥ Empty</text>
+          <text x="201" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Only the sender moves.</text>
+          <text x="201" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Domain: Stage</text>
+
+          <rect x="366" y="238" width="163" height="152" rx="8" fill="#1a2332" stroke="#6b7c93" stroke-width="1.2"/>
+          <text x="376" y="258" fill="#8b9bb4" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Private Drain</text>
+          <text x="376" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Idle ∥ Full</text>
+          <text x="376" y="296" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">→ Idle ∥ Empty</text>
+          <text x="376" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Only the receiver moves.</text>
+          <text x="376" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Domain: Store</text>
+          <text x="376" y="354" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Drain while Empty refuses.</text>
+
+          <rect x="541" y="238" width="163" height="152" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
+          <text x="551" y="258" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Shared accept</text>
+          <text x="551" y="278" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif">Holding ∥ Empty</text>
+          <text x="551" y="296" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif">→ Idle ∥ Full</text>
+          <text x="551" y="318" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Both sides move.</text>
+          <text x="551" y="334" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Domain: Send, Receive</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span class="l-state">Participant state</span>
+        <span class="l-edge">Private to one alphabet</span>
+        <span class="l-shared">Shared rendezvous</span>
+        <span class="l-refuse">Derived refusal</span>
+      </div>
+    </article>
+
+    <!-- Dispatch hiding and internal events -->
+    <article class="span-2">
+      <div>
+        <span class="badge">Hiding · internal events</span>
+        <h2>Dispatch</h2>
+        <div class="path">src/dispatch/ · policy::external_step → DispatchStep · concealed RouteLeft / RouteRight</div>
+      </div>
+      <p class="blurb">
+        Ingress and the router synchronize on RouteLeft and RouteRight. Hiding those names makes them run by themselves.
+        The caller cannot stay pending by declining them. Both visible continuations stay in the result.
+        Use hiding when the environment must not see or block the wiring, and internal events when it must not choose the branch.
+      </p>
+      <div class="diagram">
+        <svg viewBox="0 0 720 420" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dispatch hiding and internal choice diagram">
+          <defs>
+            <marker id="a6" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#6b7c93"/>
+            </marker>
+            <marker id="a6p" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#c084fc"/>
+            </marker>
+            <marker id="a6r" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+              <path d="M0,0 L6,3 L0,6 Z" fill="#e85d5d"/>
+            </marker>
+          </defs>
+
+          <rect x="16" y="12" width="340" height="196" rx="10" fill="#1a2332" stroke="#5b9fd4" stroke-width="1.4"/>
+          <text x="32" y="34" fill="#5b9fd4" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Ingress · offers Submit and the acks</text>
+          <rect x="36" y="52" width="72" height="36" rx="8" fill="#243044" stroke="#8b9bb4" stroke-width="1.3"/>
+          <text x="72" y="75" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">Idle</text>
+          <rect x="168" y="52" width="88" height="36" rx="8" fill="#243044" stroke="#e8c547" stroke-width="1.3"/>
+          <text x="212" y="75" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">Pending</text>
+          <path d="M108,70 H168" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a6)"/>
+          <text x="138" y="62" text-anchor="middle" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Submit</text>
+          <rect x="36" y="128" width="88" height="36" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.3"/>
+          <text x="80" y="151" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">WaitLeft</text>
+          <rect x="196" y="128" width="96" height="36" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.3"/>
+          <text x="244" y="151" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">WaitRight</text>
+          <path d="M190,88 Q120,100 100,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
+          <path d="M230,88 Q270,100 250,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
+          <text x="150" y="118" text-anchor="middle" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">RouteLeft · hidden</text>
+          <text x="308" y="112" text-anchor="middle" fill="#c084fc" font-size="9" font-family="system-ui,sans-serif">RouteRight · hidden</text>
+          <text x="32" y="180" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Submit is ingress-only · performs AcceptJob</text>
+          <text x="32" y="196" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">AckLeft / AckRight return to Idle · visible, shared with the router</text>
+
+          <rect x="372" y="12" width="332" height="196" rx="10" fill="#1a2332" stroke="#e8c547" stroke-width="1.4"/>
+          <text x="388" y="34" fill="#e8c547" font-size="12" font-family="system-ui,sans-serif" font-weight="650">Router · no Submit in its alphabet</text>
+          <rect x="480" y="48" width="88" height="36" rx="8" fill="#243044" stroke="#8b9bb4" stroke-width="1.3"/>
+          <text x="524" y="71" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">Idle</text>
+          <rect x="392" y="128" width="96" height="36" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.3"/>
+          <text x="440" y="151" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">SentLeft</text>
+          <rect x="548" y="128" width="104" height="36" rx="8" fill="#243044" stroke="#3ecf8e" stroke-width="1.3"/>
+          <text x="600" y="151" text-anchor="middle" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="600">SentRight</text>
+          <path d="M500,84 Q450,100 450,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
+          <path d="M548,84 Q600,100 590,128" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="5 3" marker-end="url(#a6p)"/>
+          <text x="538" y="112" text-anchor="middle" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">hidden sync</text>
+          <text x="388" y="182" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Unhidden RouteLeft from Pending ∥ Idle advances both</text>
+          <text x="388" y="196" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">→ WaitLeft ∥ SentLeft; MarkLeft then DispatchLeft</text>
+
+          <text x="360" y="232" text-anchor="middle" fill="#e7ecf3" font-size="12" font-family="system-ui,sans-serif" font-weight="650">External view · hiding is where the network becomes nondeterministic</text>
+
+          <rect x="16" y="246" width="158" height="128" rx="8" fill="#1a2332" stroke="#8b9bb4" stroke-width="1.2"/>
+          <text x="26" y="266" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Before Submit</text>
+          <text x="26" y="284" fill="#e7ecf3" font-size="11" font-family="system-ui,sans-serif" font-weight="650">Idle ∥ Idle · [Submit]</text>
+          <text x="26" y="306" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">RouteLeft ✗  RouteRight ✗</text>
+          <text x="26" y="324" fill="#e85d5d" font-size="10" font-family="system-ui,sans-serif">cannot select a branch</text>
+
+          <path d="M174,292 H230" fill="none" stroke="#6b7c93" stroke-width="1.4" marker-end="url(#a6)"/>
+          <text x="202" y="284" text-anchor="middle" fill="#8b9bb4" font-size="9" font-family="system-ui,sans-serif">Submit</text>
+          <text x="202" y="310" text-anchor="middle" fill="#3ecf8e" font-size="9" font-family="system-ui,sans-serif">AcceptJob</text>
+
+          <rect x="230" y="246" width="188" height="128" rx="8" fill="#2a1f3a" stroke="#c084fc" stroke-width="1.2"/>
+          <text x="240" y="266" fill="#c084fc" font-size="10" font-family="system-ui,sans-serif">Concealed step · no offer</text>
+          <text x="240" y="286" fill="#e7ecf3" font-size="10" font-family="system-ui,sans-serif">Pending ∥ Idle menu is empty</text>
+          <text x="240" y="304" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Pending is not kept</text>
+          <text x="240" y="322" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Alternatives returned as data</text>
+          <text x="240" y="340" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">not both domain lists at once</text>
+          <text x="240" y="358" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">Caller cannot block them</text>
+
+          <path d="M418,276 H448" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a6p)"/>
+          <path d="M418,344 H448" fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a6p)"/>
+
+          <rect x="448" y="246" width="256" height="60" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
+          <text x="460" y="266" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">[AckLeft] · taking it performs</text>
+          <text x="460" y="284" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">MarkLeft, DispatchLeft,</text>
+          <text x="460" y="298" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">ConfirmLeft, ClearLeft</text>
+
+          <rect x="448" y="314" width="256" height="60" rx="8" fill="#1a2332" stroke="#3ecf8e" stroke-width="1.2"/>
+          <text x="460" y="334" fill="#3ecf8e" font-size="11" font-family="system-ui,sans-serif" font-weight="650">[AckRight] · taking it performs</text>
+          <text x="460" y="352" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">MarkRight, DispatchRight,</text>
+          <text x="460" y="366" fill="#8b9bb4" font-size="10" font-family="system-ui,sans-serif">ConfirmRight, ClearRight</text>
+
+          <text x="16" y="400" fill="#e85d5d" font-size="11" font-family="system-ui,sans-serif">Taking AckLeft performs only the left continuation. Do not flip a coin and drop the other continuation.</text>
+        </svg>
+      </div>
+      <div class="legend">
+        <span class="l-state">Participant state</span>
+        <span class="l-edge">Visible external event</span>
+        <span class="l-hidden">Concealed internal step</span>
+        <span class="l-refuse">Hidden name refused</span>
+        <span class="l-shared">One visible continuation</span>
+      </div>
+    </article>
+  </div>
+
+  <footer>
+    Pure dual-sink FSMs · no third-party engine ·
+    Teaching overview: <code>README.md</code> ·
+    Authoring: <code>docs/authoring-guide.md</code> ·
+    Timers / ε: <code>docs/timers-and-automatic.md</code>
+  </footer>
+</body>
+</html>
